@@ -1,21 +1,40 @@
 import {
   AllocatedItem,
+  DispatchWeights,
   FamilyBasket,
   FamilyProfile,
   FoodBatchItem,
   FoodCategory,
   Store,
 } from '../types';
-import { CATEGORY_LABELS } from '../data/mockData';
+import { CATEGORY_LABELS, DEFAULT_DISPATCH_WEIGHTS, formatNum } from '../data/mockData';
 import { distanceKm } from './geo';
+import { buildClearRecipe } from './recipes';
 
 const FORBIDDEN_PATTERNS: { pattern: RegExp; reason: string }[] = [
-  { pattern: /сыр(ая|ое|ой|ую)|куриц|мяс|фарш|рыб|кревет/i, reason: 'Регламент X5: сырое мясо/рыба не допускаются к фудшерингу' },
-  { pattern: /алкогол|вино|пиво|водк|коньяк/i, reason: 'Регламент X5: алкогольная продукция запрещена' },
-  { pattern: /просроч/i, reason: 'Регламент X5: истёкший срок годности (TTL ≤ 0)' },
+  {
+    pattern: /сыр(ая|ое|ой|ую)|куриц|мяс|фарш|рыб|кревет|свинин|говядин/i,
+    reason: 'Регламент X5: сырое мясо/рыба не допускаются к фудшерингу',
+  },
+  {
+    pattern: /алкогол|вино|пиво|водк|коньяк|виски|шампанск/i,
+    reason: 'Регламент X5: алкогольная продукция запрещена',
+  },
+  {
+    pattern: /просроч/i,
+    reason: 'Регламент X5: истёкший срок годности (TTL ≤ 0)',
+  },
+  {
+    pattern: /поврежд|вздут|плесен|испорч/i,
+    reason: 'Регламент X5: нарушение целостности упаковки или порча',
+  },
 ];
 
-export function validateFoodSafety(item: FoodBatchItem): string | undefined {
+/**
+ * Детерминированный валидатор регламента фудшеринга X5:
+ * проверяет TTL, запрещённые категории (мясо/рыба/алкоголь/брак) и требование холодовой цепи для молочки.
+ */
+export function validateFoodSafety(item: FoodBatchItem, store?: Store): string | undefined {
   if (item.ttlHours <= 0) {
     return 'Регламент X5: истёкший срок годности (TTL ≤ 0)';
   }
@@ -23,6 +42,10 @@ export function validateFoodSafety(item: FoodBatchItem): string | undefined {
     if (rule.pattern.test(item.name)) {
       return rule.reason;
     }
+  }
+  // Реальный регламент X5: молочка с коротким сроком не передаётся из розницы «у дома» без термозоны
+  if (item.category === 'dairy' && store && !store.hasColdChain) {
+    return `Регламент X5 (холодовая цепь): молочная продукция не передаётся из «${store.chain}» без термозоны`;
   }
   return item.rejectedReason;
 }
@@ -33,14 +56,16 @@ function hasRestrictionConflict(item: FoodBatchItem, family: FamilyProfile): boo
 
 /**
  * Constrained Multi-Objective Basket Packing:
- * 1. Отсеивает небезопасные позиции по регламенту X5.
- * 2. Проверяет жёсткие ограничения (аллергены/диабет, радиус для TTL < 4ч, лимит 40% одной категории).
- * 3. Максимизирует срочность (1/TTL), справедливость (daysSinceLastHelp) и баланс категорий.
+ * 1. Отсеивает небезопасные позиции по регламенту X5 (включая контроль холодовой цепи).
+ * 2. Проверяет жёсткие ограничения (аллергены/диабет/целиакия, радиус для TTL < 4ч, лимит 55% одной категории).
+ * 3. Максимизирует срочность (1/TTL), справедливость (daysSinceLastHelp) и баланс категорий
+ *    с учётом настраиваемых весов DispatchWeights.
  */
 export function allocateBaskets(
   items: FoodBatchItem[],
   stores: Store[],
-  families: FamilyProfile[]
+  families: FamilyProfile[],
+  weights: DispatchWeights = DEFAULT_DISPATCH_WEIGHTS
 ): {
   baskets: FamilyBasket[];
   unallocatedItems: FoodBatchItem[];
@@ -51,7 +76,8 @@ export function allocateBaskets(
   const validItems: (FoodBatchItem & { remainingUnits: number })[] = [];
 
   for (const rawItem of items) {
-    const reason = validateFoodSafety(rawItem);
+    const store = storeMap.get(rawItem.storeId);
+    const reason = validateFoodSafety(rawItem, store);
     if (reason) {
       rejectedItems.push({ ...rawItem, rejectedReason: reason });
     } else if (rawItem.quantity > 0) {
@@ -59,10 +85,12 @@ export function allocateBaskets(
     }
   }
 
-  // Сортируем товары по срочности (минимальный TTL первыми)
-  validItems.sort((a, b) => a.ttlHours - b.ttlHours);
+  validItems.sort((a, b) => {
+    const aUrg = weights.urgency >= 1.2 ? a.ttlHours : a.ttlHours * 0.3;
+    const bUrg = weights.urgency >= 1.2 ? b.ttlHours : b.ttlHours * 0.3;
+    return aUrg - bUrg;
+  });
 
-  // Для каждой семьи закрепляем ближайший магазин, где есть подходящие товары
   const familyBaskets = new Map<
     string,
     {
@@ -75,37 +103,31 @@ export function allocateBaskets(
     }
   >();
 
-  // Проход по каждому товару и распределение единицами по лучшим семьям
   for (const item of validItems) {
     const store = storeMap.get(item.storeId);
     if (!store) continue;
 
     let guard = 0;
-    while (item.remainingUnits > 0 && guard < 100) {
+    while (item.remainingUnits > 0 && guard < 200) {
       guard++;
 
       let bestFamily: FamilyProfile | null = null;
       let bestScore = -Infinity;
 
       for (const family of families) {
-        // Hard constraint 1: аллергии / диабет
         if (hasRestrictionConflict(item, family)) continue;
 
         const dist = distanceKm(store.coords, family.coords);
-        // Hard constraint 2: скоропорт (<4ч) только в ближнем радиусе <= 3.5 км
-        if (item.ttlHours < 4 && dist > 3.5) continue;
+        if (item.ttlHours < 4 && dist > 3.8) continue;
 
         const existing = familyBaskets.get(family.id);
-        // Одна корзина привязывается к одному магазину для компактной логистики
         if (existing && existing.store.id !== store.id) continue;
 
         const targetWeightKg = Math.max(2.5, family.membersCount * 2.4);
         const currentWeight = existing?.totalWeightKg ?? 0;
 
-        // Не перегружаем корзину сверх 115% от нормы семьи
         if (currentWeight + item.weightKgPerUnit > targetWeightKg * 1.15) continue;
 
-        // Hard constraint 3: баланс категорий (не более 45% корзины из одной категории, если уже > 1.5 кг)
         const catWeight = existing?.categoryWeights[item.category] ?? 0;
         if (
           currentWeight > 1.5 &&
@@ -114,17 +136,16 @@ export function allocateBaskets(
           continue;
         }
 
-        // Multi-objective score
         const urgencyScore = 1 / Math.max(item.ttlHours, 1);
         const fairnessScore = Math.min(family.daysSinceLastHelp / 14, 1);
         const diversityBonus = catWeight === 0 ? 1.15 : 0.2;
         const fillNeedBonus = 1 - currentWeight / targetWeightKg;
-        const distPenalty = dist * 0.18;
+        const distPenalty = dist * weights.distance;
 
         const score =
-          2.2 * urgencyScore +
-          1.4 * fairnessScore +
-          1.3 * diversityBonus +
+          weights.urgency * urgencyScore +
+          weights.fairness * fairnessScore +
+          weights.diversity * diversityBonus +
           0.9 * fillNeedBonus -
           distPenalty;
 
@@ -186,10 +207,10 @@ export function allocateBaskets(
 
     const restrictionNote =
       state.family.restrictions.length > 0
-        ? ` Учтены ограничения: ${state.family.restrictionNotes.toLowerCase()}.`
+        ? ` Учтена диета: ${state.family.restrictionNotes.toLowerCase()}.`
         : '';
 
-    const aiExplanation = `${state.family.label} (${state.family.membersCount} чел., без помощи ${state.family.daysSinceLastHelp} дн.): набор ${state.totalWeightKg} кг (${catList}) закрывает ~${daysCovered} дн. базового рациона.${restrictionNote}`;
+    const aiExplanation = `${state.family.membersCount} чел., без доставки ${state.family.daysSinceLastHelp} дн. Набор ${formatNum(state.totalWeightKg)} кг (${catList.toLowerCase()}) — примерно на ${formatNum(daysCovered)} дн.${restrictionNote}`;
 
     baskets.push({
       id: `basket-${state.family.id}`,
@@ -200,6 +221,7 @@ export function allocateBaskets(
       minTtlHours,
       diversityScore,
       aiExplanation,
+      clearRecipe: buildClearRecipe(state.items, state.family),
     });
   }
 

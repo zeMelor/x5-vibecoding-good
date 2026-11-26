@@ -11,9 +11,27 @@ export type DietaryTag = 'sugar' | 'lactose' | 'gluten' | 'nuts';
 
 export type TransportType = 'walk' | 'bike' | 'car';
 
+export type VolunteerOrg =
+  | 'Корп. волонтёр X5'
+  | 'Банк еды «Русь»'
+  | 'АНО «Фудшеринг»';
+
 export interface Coordinates {
   lat: number;
   lon: number;
+}
+
+export interface DispatchWeights {
+  urgency: number;    // Приоритет скоропорта (1/TTL)
+  fairness: number;   // Приоритет семей, давно не получавших помощь
+  diversity: number;  // Баланс категорий в корзине
+  distance: number;   // Штраф за расстояние от магазина
+}
+
+export interface LlmConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
 }
 
 export interface Store {
@@ -22,6 +40,8 @@ export interface Store {
   chain: StoreChain;
   address: string;
   coords: Coordinates;
+  /** Наличие выделенной термозоны / холодовой цепи для передачи молочки по регламенту X5 */
+  hasColdChain: boolean;
 }
 
 export interface FoodBatchItem {
@@ -54,7 +74,9 @@ export interface FamilyProfile {
 export interface Volunteer {
   id: string;
   name: string;
+  organization: VolunteerOrg;
   transport: TransportType;
+  hasThermoBox: boolean;
   maxCapacityKg: number;
   speedKmh: number;
   availableMinutes: number;
@@ -70,6 +92,12 @@ export interface AllocatedItem {
   allocatedWeightKg: number;
 }
 
+export interface ClearRecipeCard {
+  title: string;
+  steps: string;
+  safeNote: string;
+}
+
 export interface FamilyBasket {
   id: string;
   family: FamilyProfile;
@@ -79,6 +107,14 @@ export interface FamilyBasket {
   minTtlHours: number;
   diversityScore: number; // 0..100
   aiExplanation: string;
+  clearRecipe: ClearRecipeCard;
+}
+
+export interface DigitalCertificateSuggestion {
+  family: FamilyProfile;
+  recommendedAmountRub: number;
+  reason: string;
+  validChains: ('Пятёрочка' | 'Перекрёсток')[];
 }
 
 export interface RouteStop {
@@ -97,16 +133,21 @@ export interface VolunteerRoute {
   store: Store;
   baskets: FamilyBasket[];
   stops: RouteStop[];
+  naiveStops: RouteStop[];
   totalWeightKg: number;
   totalDistanceKm: number;
   totalDurationMinutes: number;
   naiveDistanceKm: number;
   naiveDurationMinutes: number;
+  savedDistanceKm: number;
   savedMinutes: number;
   minTtlHours: number;
+  requiresColdChain: boolean;
   x5ClubPointsReward: number;
   grechkaEquivalentPacks: number;
   co2SavedKg: number;
+  splitIndex?: number;
+  splitTotal?: number;
   completed?: boolean;
 }
 
@@ -114,15 +155,23 @@ export interface DispatchSummary {
   baskets: FamilyBasket[];
   routes: VolunteerRoute[];
   unallocatedItems: FoodBatchItem[];
+  unallocatedKg: number;
   rejectedItems: FoodBatchItem[];
+  certificateSuggestions: DigitalCertificateSuggestion[];
+  unassignedBasketsCount: number;
   totalAvailableKg: number;
   totalRescuedKg: number;
   rescueRatePercent: number;
   familiesHelped: number;
+  totalPersonDays: number;
   totalCo2SavedKg: number;
   totalGrechkaPacks: number;
   totalX5PointsIssued: number;
   estimatedDisposalSavingsRub: number;
   totalSavedMinutes: number;
+  naiveTotalDistanceKm: number;
+  optimizedTotalDistanceKm: number;
+  savedDistanceKm: number;
   avgRouteTimeReductionPercent: number;
+  categoryBreakdown: Record<FoodCategory, number>;
 }

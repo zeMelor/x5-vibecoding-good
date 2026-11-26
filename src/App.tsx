@@ -1,36 +1,140 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  BarChart3,
-  Clock,
-  HeartHandshake,
-  Map as MapIcon,
-  RefreshCw,
-  Sparkles,
-  Store as StoreIcon,
-  Truck,
+  ArrowRight,
+  Bell,
+  ChevronRight,
+  Flame,
+  RotateCcw,
+  SlidersHorizontal,
+  Snowflake,
+  X,
 } from 'lucide-react';
 import {
+  DEFAULT_DISPATCH_WEIGHTS,
+  DEMO_INVOICE_PRESETS,
+  formatNum,
   INITIAL_BATCH_ITEMS,
   INITIAL_FAMILIES,
   INITIAL_STORES,
   INITIAL_VOLUNTEERS,
+  pluralize,
+  pluralizeAddresses,
+  pluralizeFamilies,
+  pluralizePoints,
+  RUSH_HOUR_EXTRA_ITEMS,
   TRANSPORT_LABELS,
 } from './data/mockData';
-import { FoodBatchItem } from './types';
+import { DispatchWeights, FoodBatchItem } from './types';
 import { runFoodsharingDispatch } from './algorithms/routing';
+import { parseInvoiceText } from './services/aiParser';
 import { MapView } from './components/MapView';
 import { StorePanel } from './components/StorePanel';
 import { VolunteerPanel } from './components/VolunteerPanel';
 import { ImpactDashboard } from './components/ImpactDashboard';
+import { KindnessCalculator } from './components/KindnessCalculator';
 
-type Tab = 'dispatcher' | 'store' | 'volunteer' | 'analytics';
+type Tab = 'dispatcher' | 'store' | 'volunteer' | 'analytics' | 'calculator';
+
+const VALID_TABS: Tab[] = ['dispatcher', 'store', 'volunteer', 'analytics', 'calculator'];
+
+function readInitialUrlState(): { tab: Tab; runDemo: boolean } {
+  if (typeof window === 'undefined') return { tab: 'dispatcher', runDemo: false };
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get('tab');
+  const runDemo = params.get('run') === 'demo';
+  if (runDemo) return { tab: 'store', runDemo: true };
+  if (rawTab === 'calc') return { tab: 'calculator', runDemo: false };
+  if (rawTab && VALID_TABS.includes(rawTab as Tab)) {
+    return { tab: rawTab as Tab, runDemo: false };
+  }
+  return { tab: 'dispatcher', runDemo: false };
+}
+
+const DEMO_STEPS = [
+  {
+    step: 'Шаг 1 из 4',
+    title: 'Приёмка партии и проверка по правилам X5',
+    description:
+      'Сотрудник «Пятёрочки» на Ленина передаёт вечерние остатки. Система автоматически отсеивает сырую курицу и молоко без термозоны.',
+    cta: 'Добавить партию и построить маршруты',
+  },
+  {
+    step: 'Шаг 2 из 4',
+    title: 'Карта доставок и сравнение с ручным разбором',
+    description:
+      'Переключите режим сверху карты, чтобы сравнить ручное распределение из чата с оптимизированными маршрутами.',
+    cta: 'Открыть маршрутный лист волонтёра',
+  },
+  {
+    step: 'Шаг 3 из 4',
+    title: 'Маршрутный лист, электронный акт и Чек добра',
+    description:
+      'Волонтёр сверяет качество при выдаче, скачивает акт передачи, получает Чек добра и может перевести баллы X5 Клуба в фонд.',
+    cta: 'Перейти к итогам фонда',
+  },
+  {
+    step: 'Шаг 4 из 4',
+    title: 'Отчётность фонда «Выручаем» и цифровые сертификаты',
+    description:
+      'Спасённые килограммы, снижение выбросов, электронные сертификаты для семей с особыми диетами и выгрузка отчёта в Excel.',
+    cta: 'Завершить обзор',
+  },
+];
+
+function X5LeafMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4.5 17C4.5 9.2 10.2 4 19.5 4C19.5 13.3 14.3 19.5 6.8 19.5C5.9 19.5 5.1 19.4 4.5 19.1V17Z"
+        fill="#5FAF2D"
+      />
+      <path
+        d="M4.8 19.2C7.8 15.6 11.4 12.1 16.2 9"
+        stroke="#042E09"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function initials(fullName: string): string {
+  return fullName
+    .split(' ')
+    .slice(0, 2)
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('dispatcher');
+  const initialUrl = useMemo(() => readInitialUrlState(), []);
+  const [activeTab, setActiveTab] = useState<Tab>(initialUrl.tab);
   const [items, setItems] = useState<FoodBatchItem[]>(INITIAL_BATCH_ITEMS);
+  const [weights, setWeights] = useState<DispatchWeights>(DEFAULT_DISPATCH_WEIGHTS);
+  const [showSliders, setShowSliders] = useState(false);
+  const [routeMode, setRouteMode] = useState<'ai' | 'naive'>('ai');
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [completedRouteIds, setCompletedRouteIds] = useState<Set<string>>(new Set());
-  const [dispatchPulse, setDispatchPulse] = useState(false);
+  const [donatedRouteIds, setDonatedRouteIds] = useState<Set<string>>(new Set());
+  const [issuedCertFamilyIds, setIssuedCertFamilyIds] = useState<Set<string>>(new Set());
+  const [rushHourActive, setRushHourActive] = useState(false);
+  const [demoStep, setDemoStep] = useState<number | null>(initialUrl.runDemo ? 0 : null);
+  const [pushToast, setPushToast] = useState<string | null>(null);
+
+  // Синхронизируем активную вкладку в URL (?tab=...) для прямых ссылок из Хабра и README
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (activeTab === 'dispatcher' && demoStep === null) {
+      url.searchParams.delete('tab');
+      url.searchParams.delete('run');
+    } else {
+      url.searchParams.set('tab', activeTab);
+      if (demoStep === null) url.searchParams.delete('run');
+    }
+    window.history.replaceState({}, '', url.toString());
+  }, [activeTab, demoStep]);
 
   const summary = useMemo(
     () =>
@@ -38,17 +142,36 @@ export default function App() {
         items,
         INITIAL_STORES,
         INITIAL_FAMILIES,
-        INITIAL_VOLUNTEERS
+        INITIAL_VOLUNTEERS,
+        weights
       ),
-    [items]
+    [items, weights]
+  );
+
+  const inspectedRoute = useMemo(
+    () => summary.routes.find((r) => r.id === selectedRouteId) ?? summary.routes[0] ?? null,
+    [summary.routes, selectedRouteId]
+  );
+
+  const donatedPointsTotal = useMemo(
+    () =>
+      summary.routes
+        .filter((r) => donatedRouteIds.has(r.id))
+        .reduce((acc, r) => acc + r.x5ClubPointsReward, 0),
+    [summary.routes, donatedRouteIds]
   );
 
   const handleAddItems = (newItems: FoodBatchItem[]) => {
     setItems((prev) => [...newItems, ...prev]);
     setSelectedRouteId(null);
     setActiveTab('dispatcher');
-    setDispatchPulse(true);
-    setTimeout(() => setDispatchPulse(false), 900);
+    const urgent = newItems.find((i) => !i.rejectedReason && i.ttlHours < 4);
+    if (urgent) {
+      const store = INITIAL_STORES.find((s) => s.id === urgent.storeId);
+      setPushToast(
+        `Срочная партия в ${store?.name ?? 'магазине'}: «${urgent.name}», срок до ${formatNum(urgent.ttlHours)} ч — уведомление отправлено ближайшему волонтёру.`
+      );
+    }
   };
 
   const handleRemoveItem = (id: string) => {
@@ -59,115 +182,375 @@ export default function App() {
     setCompletedRouteIds((prev) => new Set(prev).add(routeId));
   };
 
+  const handleDonatePoints = (routeId: string) => {
+    setDonatedRouteIds((prev) => new Set(prev).add(routeId));
+  };
+
+  const handleIssueCertificate = (familyId: string) => {
+    setIssuedCertFamilyIds((prev) => new Set(prev).add(familyId));
+  };
+
+  const handleToggleRushHour = () => {
+    if (rushHourActive) {
+      setItems((prev) => prev.filter((i) => !i.id.startsWith('rush-')));
+      setRushHourActive(false);
+      setPushToast(null);
+    } else {
+      setItems((prev) => [...RUSH_HOUR_EXTRA_ITEMS, ...prev]);
+      setRushHourActive(true);
+      setPushToast(
+        'Вечерняя волна загружена: партия из «Пятёрочки» на Ленина распределена на два рейса, сырая курица отклонена по правилам безопасности.'
+      );
+    }
+    setSelectedRouteId(null);
+  };
+
+  const handleResetAll = () => {
+    setItems(INITIAL_BATCH_ITEMS);
+    setWeights(DEFAULT_DISPATCH_WEIGHTS);
+    setRouteMode('ai');
+    setSelectedRouteId(null);
+    setCompletedRouteIds(new Set());
+    setDonatedRouteIds(new Set());
+    setIssuedCertFamilyIds(new Set());
+    setRushHourActive(false);
+    setDemoStep(null);
+    setPushToast(null);
+  };
+
+  const startGuidedDemo = () => {
+    setDemoStep(0);
+    setActiveTab('store');
+  };
+
+  const advanceDemo = () => {
+    if (demoStep === null) return;
+
+    if (demoStep === 0) {
+      const preset = DEMO_INVOICE_PRESETS[0];
+      const store = INITIAL_STORES.find((s) => s.id === preset.storeId);
+      const parsed = parseInvoiceText(preset.text, preset.storeId, store);
+      setItems((prev) => [...parsed, ...prev]);
+      setRouteMode('ai');
+      setSelectedRouteId(null);
+      setActiveTab('dispatcher');
+      setDemoStep(1);
+      setPushToast(
+        'Партия из «Пятёрочки» на Ленина принята. Сырая курица и молоко без термозоны не допущены по правилам X5.'
+      );
+    } else if (demoStep === 1) {
+      const firstRoute = summary.routes[0];
+      if (firstRoute) {
+        setCompletedRouteIds((prev) => new Set(prev).add(firstRoute.id));
+      }
+      setActiveTab('volunteer');
+      setDemoStep(2);
+    } else if (demoStep === 2) {
+      setActiveTab('analytics');
+      setDemoStep(3);
+    } else {
+      setDemoStep(null);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Верхняя панель */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-x5-green text-white shadow-sm">
-              <HeartHandshake className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-                  Выручаем<span className="text-x5-green">.AI</span>
-                </h1>
-                <span className="rounded-full bg-x5-mint px-2.5 py-0.5 text-[11px] font-bold text-x5-dark">
-                  X5 Tech × X5 Клуб × Выручаем
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                AI-диспетчер фудшеринга: умная комплектация корзин и маршрутизация волонтёров
-              </p>
-            </div>
+    <div className="flex min-h-screen flex-col bg-white text-x5-ink">
+      {/* Чистая корпоративная шапка в стиле x5.ru */}
+      <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <X5LeafMark />
+            <span className="text-[17px] font-semibold tracking-tight text-x5-forest">
+              Выручаем<span className="text-x5-green">.AI</span>
+            </span>
+            <span className="hidden border-l border-x5-border pl-2.5 text-xs text-x5-caption lg:inline-block">
+              Фудшеринг X5 и фонда «Выручаем»
+            </span>
           </div>
 
-          <nav className="flex flex-wrap gap-1.5 rounded-2xl bg-slate-100 p-1">
+          <nav className="flex items-center gap-2 sm:gap-6" aria-label="Разделы сервиса">
             {[
-              { id: 'dispatcher', label: 'AI-Диспетчер', icon: MapIcon },
-              { id: 'store', label: 'Магазин', icon: StoreIcon },
-              { id: 'volunteer', label: 'Волонтёр + X5 Клуб', icon: Truck },
-              { id: 'analytics', label: 'Фонд / KPI', icon: BarChart3 },
+              { id: 'dispatcher', label: 'Диспетчер' },
+              { id: 'store', label: 'Магазин' },
+              { id: 'volunteer', label: 'Волонтёр' },
+              { id: 'calculator', label: 'Корзина доброты' },
+              { id: 'analytics', label: 'Фонд и итоги' },
             ].map((tab) => {
-              const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as Tab)}
-                  className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  className={`relative py-5 text-sm transition-colors focus:outline-none ${
                     isActive
-                      ? 'bg-white text-x5-dark shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'font-semibold text-x5-forest'
+                      : 'font-normal text-x5-muted hover:text-x5-forest'
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-x5-green' : ''}`} />
                   {tab.label}
+                  {isActive && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-x5-green" />
+                  )}
                 </button>
               );
             })}
           </nav>
+
+          <button
+            type="button"
+            onClick={startGuidedDemo}
+            className="group inline-flex items-center gap-2.5 rounded-full bg-x5-green py-1.5 pl-4 pr-1.5 text-xs font-medium text-white transition-colors duration-200 hover:bg-x5-green-deep"
+          >
+            <span>Обзор сервиса</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 transition-transform duration-200 group-hover:translate-x-0.5">
+              <ArrowRight className="h-3.5 w-3.5 text-white" strokeWidth={2} />
+            </span>
+          </button>
         </div>
       </header>
 
-      {/* Основной контент */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      {/* Пошаговый обзор */}
+      {demoStep !== null && (
+        <div className="x5-botanical-dark border-b border-x5-forest text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-medium text-x5-lime">
+                {DEMO_STEPS[demoStep].step}
+              </div>
+              <div className="mt-0.5 text-sm font-medium text-white">
+                {DEMO_STEPS[demoStep].title}
+              </div>
+              <p className="mt-0.5 text-xs text-white/75">{DEMO_STEPS[demoStep].description}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={advanceDemo}
+                className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-4 pr-2 text-xs font-medium text-x5-forest transition hover:bg-x5-mint"
+              >
+                <span>{DEMO_STEPS[demoStep].cta}</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-x5-green text-white">
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDemoStep(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+                title="Закрыть обзор"
+              >
+                <X className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Основная рабочая область */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        {pushToast && (
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-x5-green/30 bg-x5-mint px-4 py-3 text-xs text-x5-forest">
+            <div className="flex items-center gap-2.5">
+              <Bell className="h-4 w-4 shrink-0 text-x5-green" strokeWidth={1.8} />
+              <span>{pushToast}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPushToast(null)}
+              className="rounded-md p-1 text-x5-muted transition hover:bg-white hover:text-x5-forest"
+              aria-label="Закрыть уведомление"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </button>
+          </div>
+        )}
+
         {activeTab === 'dispatcher' && (
           <div className="space-y-5">
-            {/* Полоса быстрых метрик */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-              <div className="flex flex-wrap items-center gap-5 text-sm">
-                <div>
-                  <span className="text-xs text-slate-500">Спасено еды</span>
-                  <div className="font-extrabold text-slate-900">
-                    {summary.totalRescuedKg} кг{' '}
-                    <span className="text-xs font-bold text-x5-green">
-                      ({summary.rescueRatePercent}%)
-                    </span>
-                  </div>
+            {/* Заголовок экрана */}
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-medium tracking-tight text-x5-forest sm:text-[30px] sm:leading-[1.15]">
+                  Распределение продуктов и маршруты
+                </h1>
+                <p className="mt-1 text-sm text-x5-muted">
+                  Центральный округ Москвы — текущая вечерняя волна
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleRushHour}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                    rushHourActive
+                      ? 'bg-x5-forest text-x5-lime'
+                      : 'border border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
+                  }`}
+                >
+                  <Flame className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  {rushHourActive ? 'Вечерний пик включён' : 'Смоделировать вечерний пик'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSliders((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
+                    showSliders
+                      ? 'border-x5-green bg-x5-mint text-x5-forest'
+                      : 'border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Приоритеты
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-x5-border bg-white text-x5-muted transition hover:border-x5-forest hover:text-x5-forest"
+                  title="Сбросить к исходным данным"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
+              </div>
+            </div>
+
+            {/* Спокойная единая полоса показателей — без mono-шрифта и лишних скобок */}
+            <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-x5-sage sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="bg-x5-mint px-6 py-4">
+                <div className="text-xs text-x5-muted">Спасено в этой волне</div>
+                <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                  <span className="text-[28px] font-medium tracking-tight text-x5-forest">
+                    {formatNum(summary.totalRescuedKg)} кг
+                  </span>
+                  <span className="text-xs font-medium text-x5-green-deep">
+                    {summary.rescueRatePercent}%
+                  </span>
                 </div>
-                <div className="h-7 w-px bg-slate-200" />
-                <div>
-                  <span className="text-xs text-slate-500">Накормлено семей</span>
-                  <div className="font-extrabold text-slate-900">{summary.familiesHelped}</div>
-                </div>
-                <div className="h-7 w-px bg-slate-200" />
-                <div>
-                  <span className="text-xs text-slate-500">Экономия времени (2-opt)</span>
-                  <div className="font-extrabold text-emerald-700">
-                    −{summary.totalSavedMinutes} мин (−{summary.avgRouteTimeReductionPercent}%)
-                  </div>
-                </div>
-                <div className="h-7 w-px bg-slate-200" />
-                <div>
-                  <span className="text-xs text-slate-500">Эквивалент «гречки»</span>
-                  <div className="font-extrabold text-amber-700">
-                    🌾 {summary.totalGrechkaPacks} пачек
-                  </div>
+                <div className="mt-0.5 text-xs text-x5-muted">
+                  Примерно {summary.totalGrechkaPacks} пачек гречки
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedRouteId(null);
-                  setDispatchPulse(true);
-                  setTimeout(() => setDispatchPulse(false), 700);
-                }}
-                className={`flex items-center gap-2 rounded-xl bg-x5-green px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-green-700 ${
-                  dispatchPulse ? 'scale-95 ring-4 ring-x5-lime/40' : ''
-                }`}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${dispatchPulse ? 'animate-spin' : ''}`} />
-                Пересчитать AI-маршруты
-              </button>
+              <div className="px-6 py-4">
+                <div className="text-xs text-x5-muted">Получат помощь</div>
+                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-forest">
+                  {pluralizeFamilies(summary.familiesHelped)}
+                </div>
+                <div className="mt-0.5 text-xs text-x5-muted">
+                  {pluralize(summary.totalPersonDays, 'человеко-день', 'человеко-дня', 'человеко-дней')}{' '}
+                  питания
+                </div>
+              </div>
+
+              <div className="px-6 py-4">
+                <div className="text-xs text-x5-muted">Экономия в пути</div>
+                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-green-deep">
+                  {summary.totalSavedMinutes} мин
+                </div>
+                <div className="mt-0.5 text-xs text-x5-muted">
+                  Короче на {formatNum(summary.savedDistanceKm)} км
+                </div>
+              </div>
+
+              <div className="px-6 py-4">
+                <div className="text-xs text-x5-muted">В резерв банка еды «Русь»</div>
+                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-forest">
+                  {formatNum(summary.unallocatedKg)} кг
+                </div>
+                <div className="mt-0.5 text-xs text-x5-muted">
+                  {summary.unallocatedKg > 0 ? 'Переходит на следующую волну' : 'Всё в доставке'}
+                </div>
+              </div>
             </div>
 
-            {/* Карта + Панель маршрутов и объяснений AI */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="h-[540px] lg:col-span-7">
+            {/* Настройка приоритетов */}
+            {showSliders && (
+              <div className="grid grid-cols-1 gap-6 rounded-card border border-x5-border bg-white px-6 py-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <div className="flex justify-between text-xs text-x5-ink">
+                    <span>Срочность по сроку годности</span>
+                    <span className="tabular-nums font-medium text-x5-forest">
+                      {formatNum(weights.urgency)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={5}
+                    step={0.1}
+                    value={weights.urgency}
+                    onChange={(e) =>
+                      setWeights((w) => ({ ...w, urgency: parseFloat(e.target.value) }))
+                    }
+                    className="x5-range mt-2.5 w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs text-x5-ink">
+                    <span>Очерёдность семей</span>
+                    <span className="tabular-nums font-medium text-x5-forest">
+                      {formatNum(weights.fairness)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={5}
+                    step={0.1}
+                    value={weights.fairness}
+                    onChange={(e) =>
+                      setWeights((w) => ({ ...w, fairness: parseFloat(e.target.value) }))
+                    }
+                    className="x5-range mt-2.5 w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs text-x5-ink">
+                    <span>Разнообразие набора</span>
+                    <span className="tabular-nums font-medium text-x5-forest">
+                      {formatNum(weights.diversity)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={4}
+                    step={0.1}
+                    value={weights.diversity}
+                    onChange={(e) =>
+                      setWeights((w) => ({ ...w, diversity: parseFloat(e.target.value) }))
+                    }
+                    className="x5-range mt-2.5 w-full"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs text-x5-ink">
+                    <span>Близость к магазину</span>
+                    <span className="tabular-nums font-medium text-x5-forest">
+                      {formatNum(weights.distance, 2)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1.2}
+                    step={0.05}
+                    value={weights.distance}
+                    onChange={(e) =>
+                      setWeights((w) => ({ ...w, distance: parseFloat(e.target.value) }))
+                    }
+                    className="x5-range mt-2.5 w-full"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Карта и панель рейсов */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="h-[530px] lg:col-span-7">
                 <MapView
                   stores={INITIAL_STORES}
                   items={items}
@@ -181,89 +564,136 @@ export default function App() {
                   onSelectRoute={(id) =>
                     setSelectedRouteId((prev) => (prev === id ? null : id))
                   }
+                  routeMode={routeMode}
+                  onChangeRouteMode={setRouteMode}
                 />
               </div>
 
-              <div className="flex h-[540px] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <Sparkles className="h-4 w-4 text-x5-green" />
-                    Сформированные рейсы ({summary.routes.length})
+              <div className="flex h-[530px] flex-col overflow-hidden rounded-card border border-x5-border bg-white lg:col-span-5">
+                <div className="flex items-center justify-between border-b border-x5-border px-5 py-3.5">
+                  <h2 className="text-sm font-semibold text-x5-forest">
+                    Рейсы волонтёров ({summary.routes.length})
                   </h2>
-                  {selectedRouteId && (
+                  {selectedRouteId ? (
                     <button
                       type="button"
                       onClick={() => setSelectedRouteId(null)}
-                      className="text-xs font-semibold text-x5-green hover:underline"
+                      className="text-xs font-medium text-x5-green hover:text-x5-green-deep"
                     >
                       Показать все
                     </button>
+                  ) : (
+                    <span className="text-xs text-x5-caption">Выберите рейс для деталей</span>
                   )}
                 </div>
 
-                <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+                <div className="divide-y divide-x5-border border-b border-x5-border">
                   {summary.routes.map((route) => {
-                    const isSelected = selectedRouteId === route.id;
+                    const isActive = inspectedRoute?.id === route.id;
+                    const isPinnedOnMap = selectedRouteId === route.id;
                     return (
-                      <div
+                      <button
                         key={route.id}
+                        type="button"
                         onClick={() =>
                           setSelectedRouteId((prev) => (prev === route.id ? null : route.id))
                         }
-                        className={`cursor-pointer rounded-2xl border p-3.5 transition ${
-                          isSelected
-                            ? 'border-x5-green bg-x5-mint/50 shadow-sm'
-                            : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white'
+                        className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors ${
+                          isPinnedOnMap
+                            ? 'bg-x5-mint'
+                            : isActive
+                              ? 'bg-x5-sage/70'
+                              : 'bg-white hover:bg-x5-sage/40'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="font-bold text-slate-900 text-sm">
-                            {route.volunteer.name}{' '}
-                            <span className="text-xs font-normal text-slate-500">
-                              ({TRANSPORT_LABELS[route.volunteer.transport]})
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-x5-sage text-xs font-semibold text-x5-forest">
+                          {initials(route.volunteer.name)}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="font-semibold text-x5-forest">
+                              {route.volunteer.name}
                             </span>
+                            {route.splitTotal && route.splitTotal > 1 && (
+                              <span className="text-xs font-medium text-x5-green-deep">
+                                волна {route.splitIndex} из {route.splitTotal}
+                              </span>
+                            )}
+                            {route.requiresColdChain && (
+                              <span
+                                className="inline-flex items-center gap-1 text-xs text-x5-lilac"
+                                title="С термокоробом"
+                              >
+                                <Snowflake className="h-3 w-3" strokeWidth={1.8} />
+                                термокороб
+                              </span>
+                            )}
                           </div>
-                          <span
-                            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                              route.minTtlHours < 4
-                                ? 'bg-red-100 text-red-700'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            <Clock className="h-3 w-3" />
-                            TTL {route.minTtlHours}ч
-                          </span>
+                          <div className="mt-0.5 text-xs text-x5-muted tabular-nums">
+                            {route.store.name}, {pluralizeAddresses(route.baskets.length)},{' '}
+                            {formatNum(route.totalWeightKg)} кг
+                          </div>
                         </div>
 
-                        <div className="mt-1 text-xs text-slate-600">
-                          <b>{route.store.name}</b> → {route.baskets.length} семьи ·{' '}
-                          <b>{route.totalWeightKg} кг</b> · {route.totalDurationMinutes} мин (
-                          <span className="font-semibold text-emerald-700">
-                            −{route.savedMinutes} мин
-                          </span>
-                          )
-                        </div>
-
-                        <div className="mt-2.5 space-y-1.5">
-                          {route.baskets.map((basket) => (
-                            <div
-                              key={basket.id}
-                              className="rounded-xl bg-white p-2.5 text-[11px] leading-relaxed text-slate-600 shadow-sm"
-                            >
-                              <div className="flex items-center justify-between font-bold text-slate-800">
-                                <span>{basket.family.label}</span>
-                                <span className="text-x5-green">
-                                  Баланс {basket.diversityScore}%
-                                </span>
-                              </div>
-                              <p className="mt-0.5">{basket.aiExplanation}</p>
+                        <div className="flex shrink-0 items-center gap-2 text-right tabular-nums">
+                          <div>
+                            <div className="text-xs font-medium text-x5-forest">
+                              {route.totalDurationMinutes} мин
                             </div>
-                          ))}
+                            <div
+                              className={`text-[11px] ${
+                                route.minTtlHours < 4 ? 'font-medium text-x5-red' : 'text-x5-muted'
+                              }`}
+                            >
+                              срок до {formatNum(route.minTtlHours)} ч
+                            </div>
+                          </div>
+                          <ChevronRight
+                            className={`h-4 w-4 ${isActive ? 'text-x5-forest' : 'text-x5-caption'}`}
+                            strokeWidth={1.8}
+                          />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
+
+                {inspectedRoute && (
+                  <div className="flex-1 overflow-y-auto px-5 py-4">
+                    <div className="mb-3 flex items-baseline justify-between gap-2 text-xs">
+                      <span className="font-medium text-x5-ink">
+                        Адреса в рейсе — {inspectedRoute.volunteer.name} (
+                        {TRANSPORT_LABELS[inspectedRoute.volunteer.transport].toLowerCase()})
+                      </span>
+                      <span className="shrink-0 tabular-nums font-medium text-x5-green-deep">
+                        +{pluralizePoints(inspectedRoute.x5ClubPointsReward)}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-x5-border">
+                      {inspectedRoute.baskets.map((basket, bIdx) => (
+                        <div key={basket.id} className="py-3 first:pt-0 last:pb-0">
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="font-medium text-x5-forest">
+                              {bIdx + 1}. {basket.family.label}
+                            </span>
+                            <span className="shrink-0 tabular-nums text-x5-muted">
+                              {formatNum(basket.totalWeightKg)} кг
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-x5-muted">
+                            {basket.aiExplanation}
+                          </p>
+                          <div className="mt-1.5 border-l-2 border-x5-lilac/45 pl-2.5 text-xs text-x5-muted">
+                            <span className="font-medium text-x5-lilac">Ясный рецепт:</span>{' '}
+                            {basket.clearRecipe.title}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -271,10 +701,12 @@ export default function App() {
 
         {activeTab === 'store' && (
           <StorePanel
+            key={demoStep === 0 ? 'demo-store' : 'store'}
             stores={INITIAL_STORES}
             items={items}
             onAddItems={handleAddItems}
             onRemoveItem={handleRemoveItem}
+            initialPreviewPresetIdx={demoStep === 0 ? 0 : null}
           />
         )}
 
@@ -282,12 +714,36 @@ export default function App() {
           <VolunteerPanel
             routes={summary.routes}
             completedRouteIds={completedRouteIds}
+            donatedRouteIds={donatedRouteIds}
             onCompleteRoute={handleCompleteRoute}
+            onDonatePoints={handleDonatePoints}
+            forceShowReceipt={demoStep === 2}
           />
         )}
 
-        {activeTab === 'analytics' && <ImpactDashboard summary={summary} />}
+        {activeTab === 'calculator' && <KindnessCalculator />}
+
+        {activeTab === 'analytics' && (
+          <ImpactDashboard
+            summary={summary}
+            donatedPointsTotal={donatedPointsTotal}
+            issuedCertFamilyIds={issuedCertFamilyIds}
+            onIssueCertificate={handleIssueCertificate}
+          />
+        )}
       </main>
+
+      {/* Лаконичный футер */}
+      <footer className="mt-12 border-t border-x5-border bg-x5-forest text-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
+          <div className="flex items-center gap-2.5 text-xs text-white/75">
+            <X5LeafMark />
+            <span className="font-medium text-white">Выручаем.AI</span>
+            <span>— координация фудшеринга X5, «X5 Клуба» и фонда «Выручаем»</span>
+          </div>
+          <div className="text-xs text-x5-lime">Вайбкодинг добрых дел · 2026</div>
+        </div>
+      </footer>
     </div>
   );
 }

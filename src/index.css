@@ -2,26 +2,95 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    font-family: 'Golos Text', 'X5 Sans UI', 'X5 Sans', Helvetica, Arial, sans-serif;
+    color: #0c1a0e;
+    background-color: #ffffff;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.025em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.x5-botanical-dark {
+  background-color: #042e09;
+  background-image: radial-gradient(
+    70% 130% at 96% 10%,
+    rgba(95, 175, 45, 0.24) 0%,
+    rgba(4, 46, 9, 0) 65%
+  );
+}
+
+/* Чистый вид карты Leaflet */
 .leaflet-container {
-  font-family: inherit;
+  font-family: 'Golos Text', Helvetica, Arial, sans-serif;
   z-index: 10;
+  background: #f4f6f3;
 }
 
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  70% {
-    transform: scale(1.15);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.15);
-    opacity: 0;
-  }
+.leaflet-control-zoom {
+  border: 1px solid #e5e9e3 !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(4, 46, 9, 0.06) !important;
 }
 
-.animate-pulse-ring {
-  animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+.leaflet-control-zoom a {
+  color: #0c1a0e !important;
+  border-bottom-color: #e5e9e3 !important;
+  font-weight: 500 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  border: 1px solid #e5e9e3;
+  box-shadow: 0 10px 28px rgba(4, 46, 9, 0.1) !important;
+  color: #0c1a0e !important;
+}
+
+.leaflet-tooltip {
+  border-radius: 10px !important;
+  border: 1px solid #e5e9e3 !important;
+  box-shadow: 0 6px 18px rgba(4, 46, 9, 0.08) !important;
+  color: #0c1a0e !important;
+  padding: 6px 10px !important;
+}
+
+/* Стилизация range-слайдеров */
+input[type='range'].x5-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 999px;
+  background: #d7ddd5;
+  outline: none;
+}
+
+input[type='range'].x5-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #042e09;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #042e09;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range'].x5-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  background: #5faf2d;
+  box-shadow: 0 0 0 1px #5faf2d;
 }
