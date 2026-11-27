@@ -57,6 +57,9 @@ export function MapView({
       zoomControl: true,
     });
 
+    // Убираем дефолтный префикс Leaflet с флагом — оставляем только чистый копирайт OSM
+    map.attributionControl.setPrefix(false);
+
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
