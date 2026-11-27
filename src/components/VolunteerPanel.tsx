@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   FileText,
@@ -14,6 +17,7 @@ import { VolunteerRoute } from '../types';
 import {
   formatNum,
   HOUSEHOLD_LABELS,
+  pluralize,
   pluralizeAddresses,
   pluralizeFamilies,
   pluralizePoints,
@@ -39,6 +43,15 @@ function initials(fullName: string): string {
     .toUpperCase();
 }
 
+function formatUnit(qty: number, unit: string): string {
+  if (unit === 'сет') return pluralize(qty, 'сетка', 'сетки', 'сеток');
+  if (unit === 'пач') return pluralize(qty, 'пачка', 'пачки', 'пачек');
+  if (unit === 'уп') return pluralize(qty, 'упаковка', 'упаковки', 'упаковок');
+  if (unit === 'бут') return pluralize(qty, 'бутылка', 'бутылки', 'бутылок');
+  if (unit === 'шт') return `${qty} шт.`;
+  return `${qty} ${unit}`;
+}
+
 function downloadHandoverAct(route: VolunteerRoute) {
   const dateStr = new Date().toLocaleString('ru-RU');
   const lines = [
@@ -56,7 +69,7 @@ function downloadHandoverAct(route: VolunteerRoute) {
       `  ${i + 1}. Получатель: ${b.family.label} (${formatNum(b.totalWeightKg)} кг)`,
       ...b.items.map(
         (a) =>
-          `     - ${a.item.name}: ${a.allocatedUnits} ${a.item.unit} (${formatNum(a.allocatedWeightKg)} кг, срок до ${formatNum(a.item.ttlHours)} ч)`
+          `     - ${a.item.name}: ${formatUnit(a.allocatedUnits, a.item.unit)} (${formatNum(a.allocatedWeightKg)} кг, срок до ${formatNum(a.item.ttlHours)} ч)`
       ),
     ]),
     '--------------------------------------------------------------------',
@@ -210,6 +223,7 @@ export function VolunteerPanel({
   const [showReceipt, setShowReceipt] = useState(Boolean(forceShowReceipt));
   const [copied, setCopied] = useState(false);
   const [qcChecks, setQcChecks] = useState<Record<string, [boolean, boolean, boolean]>>({});
+  const [expandedRecipes, setExpandedRecipes] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (forceShowReceipt) {
@@ -222,7 +236,7 @@ export function VolunteerPanel({
 
   if (!route) {
     return (
-      <div className="rounded-card border border-x5-border bg-x5-sage p-10 text-center text-sm text-x5-muted">
+      <div className="rounded-card border border-x5-border bg-white p-10 text-center text-sm text-x5-muted">
         Сначала добавьте партии во вкладке «Магазин», чтобы сформировать маршруты.
       </div>
     );
@@ -238,6 +252,15 @@ export function VolunteerPanel({
       const next: [boolean, boolean, boolean] = [...curr] as [boolean, boolean, boolean];
       next[idx] = !next[idx];
       return { ...prev, [route.id]: next };
+    });
+  };
+
+  const toggleRecipe = (basketId: string) => {
+    setExpandedRecipes((prev) => {
+      const next = new Set(prev);
+      if (next.has(basketId)) next.delete(basketId);
+      else next.add(basketId);
+      return next;
     });
   };
 
@@ -260,6 +283,8 @@ export function VolunteerPanel({
     }
   };
 
+  const visibleStops = route.stops.slice(1);
+
   return (
     <div className="space-y-6">
       <div>
@@ -272,10 +297,10 @@ export function VolunteerPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Липкая колонка: карта X5 Клуба + список рейсов */}
+        {/* Липкая колонка: карта X5 Клуба + обновлённый список рейсов */}
         <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
-          {/* Фирменная карта лояльности X5 Клуба (асимметричный уголок листка X5) */}
-          <div className="x5-botanical-dark rounded-tl-[24px] rounded-br-[24px] rounded-tr-[10px] rounded-bl-[10px] p-5 text-white">
+          {/* Фирменная карта лояльности X5 Клуба (эталон 6/5) */}
+          <div className="x5-botanical-dark rounded-tl-[24px] rounded-br-[24px] rounded-tr-[10px] rounded-bl-[10px] p-5 text-white shadow-x5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <X5LeafMark size={18} />
@@ -301,14 +326,22 @@ export function VolunteerPanel({
             </div>
           </div>
 
+          {/* Аккуратные карточки активных рейсов с прогрессом загрузки */}
           <div className="overflow-hidden rounded-card border border-x5-border bg-white">
-            <div className="border-b border-x5-border px-5 py-3.5 text-sm font-semibold text-x5-forest">
-              Активные рейсы ({routes.length})
+            <div className="flex items-center justify-between border-b border-x5-border px-5 py-3.5">
+              <span className="text-sm font-semibold text-x5-forest">
+                Активные рейсы ({routes.length})
+              </span>
+              <span className="text-xs text-x5-caption">Текущая волна</span>
             </div>
             <div className="divide-y divide-x5-border">
               {routes.map((r, i) => {
                 const done = completedRouteIds.has(r.id);
                 const selected = i === activeIdx;
+                const loadPct = Math.min(
+                  100,
+                  Math.round((r.totalWeightKg / r.volunteer.maxCapacityKg) * 100)
+                );
                 return (
                   <button
                     key={r.id}
@@ -317,13 +350,26 @@ export function VolunteerPanel({
                       setActiveIdx(i);
                       setShowReceipt(done);
                     }}
-                    className={`flex w-full items-start gap-3 px-5 py-4 text-left transition-colors ${
-                      selected ? 'bg-x5-mint' : 'bg-white hover:bg-x5-sage/50'
+                    className={`relative flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors ${
+                      selected
+                        ? 'bg-[#F3FAF0]'
+                        : 'bg-white hover:bg-[#FAFBF9]'
                     }`}
                   >
-                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-x5-sage text-xs font-semibold text-x5-forest">
+                    {selected && (
+                      <span className="absolute inset-y-0 left-0 w-[3px] bg-x5-green" />
+                    )}
+
+                    <div
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                        selected
+                          ? 'bg-x5-forest text-x5-lime'
+                          : 'bg-[#EFF3EE] text-x5-forest'
+                      }`}
+                    >
                       {initials(r.volunteer.name)}
                     </div>
+
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-semibold text-x5-forest">
@@ -337,22 +383,35 @@ export function VolunteerPanel({
                           {done ? 'Завершён' : `${r.totalDurationMinutes} мин`}
                         </span>
                       </div>
+
                       <div className="mt-0.5 text-xs text-x5-muted">
-                        {r.volunteer.organization}, {TRANSPORT_LABELS[r.volunteer.transport].toLowerCase()}
+                        {r.volunteer.organization},{' '}
+                        {TRANSPORT_LABELS[r.volunteer.transport].toLowerCase()}
                       </div>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-x5-ink">
+
+                      <div className="mt-2 flex items-center gap-2 text-xs text-x5-ink">
                         <StoreChainMark chain={r.store.chain} />
-                        <span className="truncate">
-                          {r.store.name}, {pluralizeAddresses(r.baskets.length)}
+                        <span className="truncate font-medium">
+                          {r.store.name}
+                        </span>
+                        <span className="shrink-0 text-x5-muted">
+                          · {pluralizeAddresses(r.baskets.length)}
                         </span>
                       </div>
-                      <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
+
+                      <div className="mt-2.5 flex items-center justify-between text-xs tabular-nums">
                         <span className="text-x5-muted">
                           {formatNum(r.totalWeightKg)} из {r.volunteer.maxCapacityKg} кг
                         </span>
                         <span className="font-medium text-x5-green-deep">
                           +{pluralizePoints(r.x5ClubPointsReward)}
                         </span>
+                      </div>
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-x5-border/70">
+                        <div
+                          className="h-full rounded-full bg-x5-green/80 transition-all"
+                          style={{ width: `${loadPct}%` }}
+                        />
                       </div>
                     </div>
                   </button>
@@ -362,34 +421,27 @@ export function VolunteerPanel({
           </div>
         </div>
 
-        {/* Карточка выбранного маршрута */}
+        {/* Карточка выбранного маршрута — премиальный таймлайн без стен текста */}
         <div className="lg:col-span-8">
           <div className="overflow-hidden rounded-card border border-x5-border bg-white">
             {/* Шапка волонтёра */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-x5-border px-6 py-5">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-x5-forest text-sm font-semibold text-white">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-x5-forest text-sm font-semibold text-x5-lime">
                   {initials(route.volunteer.name)}
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-semibold text-x5-forest">{route.volunteer.name}</h2>
                     {route.requiresColdChain && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-x5-lilac-bg px-2.5 py-0.5 text-xs font-medium text-x5-lilac">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-x5-mint px-2.5 py-0.5 text-xs font-medium text-x5-green-deep">
                         <Snowflake className="h-3 w-3" strokeWidth={1.8} />
                         С термокоробом
                       </span>
                     )}
                   </div>
                   <div className="mt-0.5 text-xs text-x5-muted">
-                    {route.volunteer.organization} — {route.volunteer.level}. На счёте X5 Клуба{' '}
-                    <span className="tabular-nums font-medium text-x5-ink">
-                      {(
-                        route.volunteer.x5ClubPoints +
-                        (isCompleted && !isDonated ? route.x5ClubPointsReward : 0)
-                      ).toLocaleString('ru-RU')}{' '}
-                      б.
-                    </span>
+                    {route.volunteer.organization} · {route.volunteer.level}
                   </div>
                 </div>
               </div>
@@ -402,16 +454,16 @@ export function VolunteerPanel({
               </div>
             </div>
 
-            {/* Единая полоса параметров рейса — чистый гротеск, русская запятая */}
-            <div className="grid grid-cols-3 divide-x divide-x5-border border-b border-x5-border bg-x5-sage">
-              <div className="px-6 py-3.5">
-                <div className="text-xs text-x5-muted">Загрузка багажника</div>
+            {/* Параметры рейса */}
+            <div className="grid grid-cols-3 divide-x divide-x5-border border-b border-x5-border bg-[#F8FAF7]">
+              <div className="px-6 py-4">
+                <div className="text-xs text-x5-muted">Загрузка</div>
                 <div className="mt-0.5 tabular-nums text-base font-semibold text-x5-forest">
                   {formatNum(route.totalWeightKg)} из {route.volunteer.maxCapacityKg} кг
                 </div>
               </div>
-              <div className="px-6 py-3.5">
-                <div className="text-xs text-x5-muted">Протяжённость</div>
+              <div className="px-6 py-4">
+                <div className="text-xs text-x5-muted">Дистанция</div>
                 <div className="mt-0.5 tabular-nums text-base font-semibold text-x5-forest">
                   {formatNum(route.totalDistanceKm)} км
                 </div>
@@ -421,7 +473,7 @@ export function VolunteerPanel({
                   </div>
                 )}
               </div>
-              <div className="px-6 py-3.5">
+              <div className="px-6 py-4">
                 <div className="text-xs text-x5-muted">Время в пути</div>
                 <div className="mt-0.5 tabular-nums text-base font-semibold text-x5-forest">
                   {route.totalDurationMinutes} мин
@@ -432,107 +484,217 @@ export function VolunteerPanel({
               </div>
             </div>
 
-            {/* Остановки маршрута */}
-            <div className="divide-y divide-x5-border">
-              {route.stops.slice(1).map((stop, idx) => (
-                <div key={stop.id} className="flex gap-4 px-6 py-4">
+            {/* Остановки маршрута с вертикальным таймлайном */}
+            <div className="px-6 py-2">
+              {visibleStops.map((stop, idx) => {
+                const isLast = idx === visibleStops.length - 1;
+                const recipeOpen = stop.basket ? expandedRecipes.has(stop.basket.id) : false;
+
+                return (
                   <div
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ${
-                      stop.type === 'store' ? 'bg-x5-green' : 'bg-x5-forest'
+                    key={stop.id}
+                    className={`relative flex gap-4 py-5 ${
+                      !isLast ? 'border-b border-x5-border/70' : ''
                     }`}
                   >
-                    {idx + 1}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {stop.type === 'store' && <StoreChainMark chain={route.store.chain} />}
-                        <span className="text-sm font-semibold text-x5-forest">{stop.label}</span>
-                        {stop.type === 'store' && (
-                          <span className="text-xs text-x5-muted">выдача партии</span>
-                        )}
-                        {stop.basket &&
-                          (stop.basket.family.householdConstraints ?? []).map((hc) => (
-                            <span
-                              key={hc}
-                              className="rounded bg-x5-sage px-1.5 py-0.5 text-[11px] text-x5-muted"
-                            >
-                              {HOUSEHOLD_LABELS[hc]}
-                            </span>
-                          ))}
+                    {/* Вертикальная линия таймлайна */}
+                    <div className="relative flex flex-col items-center">
+                      <div
+                        className={`z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ${
+                          stop.type === 'store'
+                            ? 'bg-x5-green ring-4 ring-x5-mint'
+                            : 'bg-x5-forest'
+                        }`}
+                      >
+                        {idx + 1}
                       </div>
-                      <span className="shrink-0 tabular-nums text-xs text-x5-muted">
-                        через {stop.etaMinutes} мин, {formatNum(stop.distanceFromPrevKm)} км
-                      </span>
+                      {!isLast && (
+                        <div className="mt-1.5 w-[1.5px] flex-1 bg-x5-border" aria-hidden="true" />
+                      )}
                     </div>
 
-                    {stop.type === 'store' ? (
-                      <div className="mt-2 space-y-3">
-                        <div className="text-xs text-x5-muted">
-                          {route.store.address}. Код получения на кассе:{' '}
-                          <span className="rounded bg-x5-sage px-1.5 py-0.5 font-mono font-semibold text-x5-forest">
-                            X5-842
+                    <div className="min-w-0 flex-1 pb-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {stop.type === 'store' && <StoreChainMark chain={route.store.chain} />}
+                          <span className="text-[15px] font-semibold text-x5-forest">
+                            {stop.label}
                           </span>
-                        </div>
-
-                        <div className="rounded-xl bg-x5-sage p-3.5 text-xs">
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium text-x5-forest">
-                              Проверка при получении
+                          {stop.type === 'store' && (
+                            <span className="rounded-md bg-x5-mint px-2 py-0.5 text-[11px] font-medium text-x5-green-deep">
+                              Выдача партии
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => downloadHandoverAct(route)}
-                              className="inline-flex items-center gap-1.5 font-medium text-x5-green-deep transition hover:text-x5-forest"
-                            >
-                              <FileText className="h-3.5 w-3.5" strokeWidth={1.8} />
-                              Скачать электронный акт
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-x5-muted">
-                            {[
-                              'Сроки годности сверены',
-                              'Упаковка не повреждена',
-                              'Температурный режим соблюдён',
-                            ].map((label, cIdx) => (
-                              <label key={label} className="flex cursor-pointer items-center gap-1.5">
-                                <input
-                                  type="checkbox"
-                                  checked={checks[cIdx]}
-                                  onChange={() => toggleCheck(cIdx as 0 | 1 | 2)}
-                                  className="accent-x5-green"
-                                />
-                                <span>{label}</span>
-                              </label>
-                            ))}
-                          </div>
+                          )}
                         </div>
+                        <span className="shrink-0 tabular-nums text-xs text-x5-muted">
+                          через {stop.etaMinutes} мин · {formatNum(stop.distanceFromPrevKm)} км
+                        </span>
                       </div>
-                    ) : (
-                      stop.basket && (
-                        <div className="mt-1.5 space-y-2">
-                          <div className="text-xs text-x5-ink">
-                            {stop.basket.items
-                              .map((a) => `${a.item.name} (${a.allocatedUnits} ${a.item.unit})`)
-                              .join(', ')}
+
+                      {stop.type === 'store' ? (
+                        <div className="mt-2.5 space-y-3">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-x5-muted">
+                            <span>{route.store.address}</span>
+                            <span className="text-x5-border">·</span>
+                            <span>
+                              Код на кассе:{' '}
+                              <span className="rounded-md border border-x5-border bg-[#F8FAF7] px-2 py-0.5 font-mono font-semibold text-x5-forest">
+                                X5-842
+                              </span>
+                            </span>
                           </div>
-                          <p className="text-xs text-x5-muted">{stop.basket.aiExplanation}</p>
-                          <div className="border-l-2 border-x5-lilac/50 pl-3 text-xs text-x5-muted">
-                            <span className="font-medium text-x5-lilac">
-                              Ясный рецепт от Food.ru — {stop.basket.clearRecipe.title}:
-                            </span>{' '}
-                            {stop.basket.clearRecipe.steps}
+
+                          {/* Кастомный чистый чек-лист приёмки (без грубых нативных чекбоксов) */}
+                          <div className="rounded-xl border border-x5-border bg-[#F8FAF7] p-4">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-x5-forest">
+                                Проверка при получении
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => downloadHandoverAct(route)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-3 py-1 text-xs font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
+                              >
+                                <FileText className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+                                Скачать электронный акт
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {[
+                                'Сроки годности сверены',
+                                'Упаковка не повреждена',
+                                'Температурный режим соблюдён',
+                              ].map((label, cIdx) => {
+                                const checked = checks[cIdx];
+                                return (
+                                  <button
+                                    key={label}
+                                    type="button"
+                                    onClick={() => toggleCheck(cIdx as 0 | 1 | 2)}
+                                    className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                                      checked
+                                        ? 'border-x5-green/30 bg-white text-x5-forest'
+                                        : 'border-x5-border bg-transparent text-x5-muted'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`flex h-4 w-4 items-center justify-center rounded-[5px] transition-colors ${
+                                        checked
+                                          ? 'bg-x5-green text-white'
+                                          : 'border border-x5-caption bg-white'
+                                      }`}
+                                    >
+                                      {checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
+                                    </span>
+                                    <span>{label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
-                      )
-                    )}
+                      ) : (
+                        stop.basket && (
+                          <div className="mt-2.5 space-y-3">
+                            {/* Краткая строка ключевых фактов о семье + теги ограничений */}
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-x5-muted">
+                              <span>
+                                {pluralize(
+                                  stop.basket.family.membersCount,
+                                  'человек',
+                                  'человека',
+                                  'человек'
+                                )}
+                              </span>
+                              <span className="text-x5-border">·</span>
+                              <span>без доставки {stop.basket.family.daysSinceLastHelp} дн.</span>
+                              <span className="text-x5-border">·</span>
+                              <span className="font-medium text-x5-forest">
+                                {formatNum(stop.basket.totalWeightKg)} кг (на{' '}
+                                {formatNum(stop.basket.daysCovered)} дн.)
+                              </span>
+                              {stop.basket.family.restrictions.length > 0 && (
+                                <span className="rounded-md bg-[#F5F0FA] px-2 py-0.5 text-[11px] font-medium text-x5-lilac">
+                                  {stop.basket.family.restrictionNotes}
+                                </span>
+                              )}
+                              {(stop.basket.family.householdConstraints ?? []).map((hc) => (
+                                <span
+                                  key={hc}
+                                  className="rounded-md border border-x5-border bg-[#F8FAF7] px-2 py-0.5 text-[11px] font-medium text-x5-ink"
+                                >
+                                  {HOUSEHOLD_LABELS[hc]}
+                                </span>
+                              ))}
+                            </div>
+
+                            {/* Чистые продуктовые чипы состава (вместо длинной строки с "(1 сет)") */}
+                            <div className="flex flex-wrap gap-1.5">
+                              {stop.basket.items.map((a) => (
+                                <span
+                                  key={a.item.id}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#F3F6F2] px-2.5 py-1 text-xs text-x5-forest"
+                                >
+                                  <span className="font-medium">{a.item.name}</span>
+                                  <span className="text-x5-muted">
+                                    {formatUnit(a.allocatedUnits, a.item.unit)}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+
+                            {/* Аккуратная сворачиваемая карточка «Ясный рецепт от Food.ru» */}
+                            <div className="rounded-xl border border-x5-border/80 bg-[#FAFBF9]">
+                              <button
+                                type="button"
+                                onClick={() => toggleRecipe(stop.basket!.id)}
+                                className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-x5-mint/50"
+                              >
+                                <div className="flex min-w-0 items-center gap-2 text-xs">
+                                  <BookOpen
+                                    className="h-3.5 w-3.5 shrink-0 text-x5-green"
+                                    strokeWidth={1.8}
+                                  />
+                                  <span className="truncate font-medium text-x5-forest">
+                                    Ясный рецепт: {stop.basket.clearRecipe.title}
+                                  </span>
+                                  <span className="hidden shrink-0 text-x5-caption sm:inline">
+                                    · {stop.basket.clearRecipe.prepMinutes} мин · Food.ru
+                                  </span>
+                                </div>
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-x5-muted">
+                                  {recipeOpen ? 'Свернуть' : 'Шаги'}
+                                  {recipeOpen ? (
+                                    <ChevronUp className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                  )}
+                                </span>
+                              </button>
+                              {recipeOpen && (
+                                <ol className="space-y-1.5 border-t border-x5-border/70 px-3.5 py-3 text-xs text-x5-muted">
+                                  {stop.basket.clearRecipe.stepsList.map((stepText, sIdx) => (
+                                    <li key={sIdx} className="flex gap-2">
+                                      <span className="font-semibold text-x5-green-deep">
+                                        {sIdx + 1}.
+                                      </span>
+                                      <span>{stepText}</span>
+                                    </li>
+                                  ))}
+                                </ol>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Завершение и Чек добра */}
-            <div className="border-t border-x5-border bg-x5-sage/60 p-6">
+            <div className="border-t border-x5-border bg-[#F8FAF7] p-6">
               {!isCompleted ? (
                 <button
                   type="button"

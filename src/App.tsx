@@ -616,15 +616,24 @@ export default function App() {
                         onClick={() =>
                           setSelectedRouteId((prev) => (prev === route.id ? null : route.id))
                         }
-                        className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors ${
+                        className={`relative flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors ${
                           isPinnedOnMap
-                            ? 'bg-x5-mint'
+                            ? 'bg-[#F3FAF0]'
                             : isActive
-                              ? 'bg-x5-sage/70'
-                              : 'bg-white hover:bg-x5-sage/40'
+                              ? 'bg-[#FAFBF9]'
+                              : 'bg-white hover:bg-[#FAFBF9]'
                         }`}
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-x5-sage text-xs font-semibold text-x5-forest">
+                        {isActive && (
+                          <span className="absolute inset-y-0 left-0 w-[3px] bg-x5-green" />
+                        )}
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                            isActive
+                              ? 'bg-x5-forest text-x5-lime'
+                              : 'bg-[#EFF3EE] text-x5-forest'
+                          }`}
+                        >
                           {initials(route.volunteer.name)}
                         </div>
 
@@ -694,31 +703,53 @@ export default function App() {
 
                     <div className="divide-y divide-x5-border">
                       {inspectedRoute.baskets.map((basket, bIdx) => (
-                        <div key={basket.id} className="py-3 first:pt-0 last:pb-0">
+                        <div key={basket.id} className="py-3.5 first:pt-0 last:pb-0">
                           <div className="flex items-baseline justify-between gap-2 text-xs">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-medium text-x5-forest">
-                                {bIdx + 1}. {basket.family.label}
-                              </span>
-                              {(basket.family.householdConstraints ?? []).map((hc) => (
-                                <span
-                                  key={hc}
-                                  className="rounded bg-x5-sage px-1.5 py-0.5 text-[11px] text-x5-muted"
-                                >
-                                  {HOUSEHOLD_LABELS[hc]}
-                                </span>
-                              ))}
-                            </div>
-                            <span className="shrink-0 tabular-nums text-x5-muted">
+                            <span className="font-semibold text-x5-forest">
+                              {bIdx + 1}. {basket.family.label}
+                            </span>
+                            <span className="shrink-0 tabular-nums font-medium text-x5-forest">
                               {formatNum(basket.totalWeightKg)} кг
                             </span>
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-x5-muted">
-                            {basket.aiExplanation}
-                          </p>
-                          <div className="mt-1.5 border-l-2 border-x5-lilac/45 pl-2.5 text-xs text-x5-muted">
-                            <span className="font-medium text-x5-lilac">Ясный рецепт:</span>{' '}
-                            {basket.clearRecipe.title}
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-x5-muted">
+                            <span>
+                              {pluralize(
+                                basket.family.membersCount,
+                                'человек',
+                                'человека',
+                                'человек'
+                              )}
+                            </span>
+                            <span>·</span>
+                            <span>на {formatNum(basket.daysCovered)} дн.</span>
+                            {basket.family.restrictions.length > 0 && (
+                              <span className="rounded bg-[#F5F0FA] px-1.5 py-0.5 text-x5-lilac">
+                                {basket.family.restrictionNotes}
+                              </span>
+                            )}
+                            {(basket.family.householdConstraints ?? []).map((hc) => (
+                              <span
+                                key={hc}
+                                className="rounded border border-x5-border bg-[#F8FAF7] px-1.5 py-0.5 text-x5-ink"
+                              >
+                                {HOUSEHOLD_LABELS[hc]}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {basket.items.map((a) => (
+                              <span
+                                key={a.item.id}
+                                className="rounded-md bg-[#F3F6F2] px-2 py-0.5 text-[11px] text-x5-forest"
+                              >
+                                {a.item.name} · {a.allocatedUnits} {a.item.unit}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="mt-2 text-[11px] text-x5-muted">
+                            <span className="font-medium text-x5-green-deep">Ясный рецепт:</span>{' '}
+                            {basket.clearRecipe.title} ({basket.clearRecipe.prepMinutes} мин)
                           </div>
                         </div>
                       ))}

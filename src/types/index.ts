@@ -99,6 +99,8 @@ export interface AllocatedItem {
 export interface ClearRecipeCard {
   title: string;
   steps: string;
+  stepsList: string[];
+  prepMinutes: number;
   safeNote: string;
 }
 
@@ -108,6 +110,7 @@ export interface FamilyBasket {
   store: Store;
   items: AllocatedItem[];
   totalWeightKg: number;
+  daysCovered: number;
   minTtlHours: number;
   diversityScore: number; // 0..100
   aiExplanation: string;

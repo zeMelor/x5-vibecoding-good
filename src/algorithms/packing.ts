@@ -287,6 +287,7 @@ export function allocateBaskets(
       store: state.store,
       items: state.items,
       totalWeightKg: state.totalWeightKg,
+      daysCovered,
       minTtlHours,
       diversityScore,
       aiExplanation,

@@ -335,19 +335,21 @@ export function ImpactDashboard({
             )}
           </div>
 
-          {/* Баллы X5 Клуба и журнал контроля */}
-          <div className="overflow-hidden rounded-card border border-x5-border bg-white">
-            <div className="x5-botanical-dark px-6 py-5 text-white">
-              <div className="text-xs font-medium text-x5-lime">Программа «X5 Клуб»</div>
-              <div className="mt-1.5 text-sm text-white/90">
-                Начислено волонтёрам{' '}
-                <span className="tabular-nums font-semibold text-white">
-                  {pluralizePoints(summary.totalX5PointsIssued)}
-                </span>{' '}
-                за {pluralizeRoutes(summary.routes.length)}
+          {/* Баллы X5 Клуба и журнал контроля — фирменная карточка X5 Клуба */}
+          <div className="space-y-4">
+            <div className="x5-botanical-dark rounded-tl-[24px] rounded-br-[24px] rounded-tr-[10px] rounded-bl-[10px] p-6 text-white shadow-x5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-white">Программа «X5 Клуб»</span>
+                <span className="text-x5-lime">Мотивация волонтёров</span>
+              </div>
+              <div className="mt-3 tabular-nums text-2xl font-medium text-white">
+                {pluralizePoints(summary.totalX5PointsIssued)}
+              </div>
+              <div className="mt-1 text-xs text-white/70">
+                Начислено за {pluralizeRoutes(summary.routes.length)} текущей волны
               </div>
               {donatedPointsTotal > 0 && (
-                <div className="mt-3 flex items-center gap-2 border-t border-white/15 pt-3 text-xs text-x5-lime">
+                <div className="mt-4 flex items-center gap-2 border-t border-white/15 pt-3 text-xs text-x5-lime">
                   <Heart className="h-3.5 w-3.5 fill-x5-lime text-x5-lime" strokeWidth={1.8} />
                   <span>
                     Переведено волонтёрами в фонд: {pluralizePoints(donatedPointsTotal)} (≈{' '}
@@ -357,7 +359,7 @@ export function ImpactDashboard({
               )}
             </div>
 
-            <div className="px-6 py-4">
+            <div className="rounded-card border border-x5-border bg-white px-6 py-5">
               <div className="text-xs font-semibold text-x5-forest">
                 Не допущено по правилам безопасности ({summary.rejectedItems.length})
               </div>

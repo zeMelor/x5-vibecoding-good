@@ -25,10 +25,11 @@ describe('optimizeOrder2Opt', () => {
       store,
       items: [],
       totalWeightKg: 4,
+      daysCovered: 2,
       minTtlHours: 6,
       diversityScore: 75,
       aiExplanation: '',
-      clearRecipe: { title: 'Тест', steps: '1) Тест', safeNote: 'Ок' },
+      clearRecipe: { title: 'Тест', steps: 'Тест', stepsList: ['Тест'], prepMinutes: 5, safeNote: 'Ок' },
     }));
 
     const beforeDist = totalPathDistance(store.coords, mockBaskets);
