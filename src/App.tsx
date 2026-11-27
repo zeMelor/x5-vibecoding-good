@@ -13,6 +13,7 @@ import {
   DEFAULT_DISPATCH_WEIGHTS,
   DEMO_INVOICE_PRESETS,
   formatNum,
+  HOUSEHOLD_LABELS,
   INITIAL_BATCH_ITEMS,
   INITIAL_FAMILIES,
   INITIAL_STORES,
@@ -24,14 +25,15 @@ import {
   RUSH_HOUR_EXTRA_ITEMS,
   TRANSPORT_LABELS,
 } from './data/mockData';
-import { DispatchWeights, FoodBatchItem } from './types';
+import { DigitalCertificateSuggestion, DispatchWeights, FoodBatchItem } from './types';
 import { runFoodsharingDispatch } from './algorithms/routing';
 import { parseInvoiceText } from './services/aiParser';
 import { MapView } from './components/MapView';
 import { StorePanel } from './components/StorePanel';
 import { VolunteerPanel } from './components/VolunteerPanel';
 import { ImpactDashboard } from './components/ImpactDashboard';
-import { KindnessCalculator } from './components/KindnessCalculator';
+import { CalculatorPrefill, KindnessCalculator } from './components/KindnessCalculator';
+import { StoreChainMark, X5LeafMark } from './components/X5Badges';
 
 type Tab = 'dispatcher' | 'store' | 'volunteer' | 'analytics' | 'calculator';
 
@@ -81,23 +83,6 @@ const DEMO_STEPS = [
   },
 ];
 
-function X5LeafMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M4.5 17C4.5 9.2 10.2 4 19.5 4C19.5 13.3 14.3 19.5 6.8 19.5C5.9 19.5 5.1 19.4 4.5 19.1V17Z"
-        fill="#5FAF2D"
-      />
-      <path
-        d="M4.8 19.2C7.8 15.6 11.4 12.1 16.2 9"
-        stroke="#042E09"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 function initials(fullName: string): string {
   return fullName
     .split(' ')
@@ -121,6 +106,7 @@ export default function App() {
   const [rushHourActive, setRushHourActive] = useState(false);
   const [demoStep, setDemoStep] = useState<number | null>(initialUrl.runDemo ? 0 : null);
   const [pushToast, setPushToast] = useState<string | null>(null);
+  const [calculatorPrefill, setCalculatorPrefill] = useState<CalculatorPrefill | null>(null);
 
   // Синхронизируем активную вкладку в URL (?tab=...) для прямых ссылок из Хабра и README
   useEffect(() => {
@@ -190,6 +176,16 @@ export default function App() {
     setIssuedCertFamilyIds((prev) => new Set(prev).add(familyId));
   };
 
+  const handleOpenCertInCalculator = (cert: DigitalCertificateSuggestion) => {
+    setCalculatorPrefill({
+      budgetRub: cert.recommendedAmountRub,
+      familyMembers: cert.family.membersCount,
+      restrictions: cert.family.restrictions,
+      familyLabel: cert.family.label,
+    });
+    setActiveTab('calculator');
+  };
+
   const handleToggleRushHour = () => {
     if (rushHourActive) {
       setItems((prev) => prev.filter((i) => !i.id.startsWith('rush-')));
@@ -254,7 +250,29 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-x5-ink">
+    <div className="flex min-h-screen flex-col bg-[#F6F8F5] text-x5-ink">
+      {/* Верхняя строка экосистемы X5 */}
+      <div className="border-b border-x5-border bg-x5-forest text-[11px] text-white/75">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="font-medium text-white">Экосистема X5</span>
+            <span className="text-white/25">·</span>
+            <span>Пятёрочка</span>
+            <span>Перекрёсток</span>
+            <span>Чижик</span>
+            <span className="hidden sm:inline">Дарксторы X5</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-x5-lime">X5 Клуб × Фонд «Выручаем»</span>
+            <span className="hidden text-white/25 sm:inline">·</span>
+            <span className="hidden tabular-nums sm:inline">
+              Активных площадок: {new Set(summary.routes.map((r) => r.store.id)).size} из{' '}
+              {INITIAL_STORES.length}
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Чистая корпоративная шапка в стиле x5.ru */}
       <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
@@ -630,9 +648,12 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 text-xs text-x5-muted tabular-nums">
-                            {route.store.name}, {pluralizeAddresses(route.baskets.length)},{' '}
-                            {formatNum(route.totalWeightKg)} кг
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-x5-muted tabular-nums">
+                            <StoreChainMark chain={route.store.chain} />
+                            <span className="truncate">
+                              {route.store.name}, {pluralizeAddresses(route.baskets.length)},{' '}
+                              {formatNum(route.totalWeightKg)} кг
+                            </span>
                           </div>
                         </div>
 
@@ -675,9 +696,19 @@ export default function App() {
                       {inspectedRoute.baskets.map((basket, bIdx) => (
                         <div key={basket.id} className="py-3 first:pt-0 last:pb-0">
                           <div className="flex items-baseline justify-between gap-2 text-xs">
-                            <span className="font-medium text-x5-forest">
-                              {bIdx + 1}. {basket.family.label}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-x5-forest">
+                                {bIdx + 1}. {basket.family.label}
+                              </span>
+                              {(basket.family.householdConstraints ?? []).map((hc) => (
+                                <span
+                                  key={hc}
+                                  className="rounded bg-x5-sage px-1.5 py-0.5 text-[11px] text-x5-muted"
+                                >
+                                  {HOUSEHOLD_LABELS[hc]}
+                                </span>
+                              ))}
+                            </div>
                             <span className="shrink-0 tabular-nums text-x5-muted">
                               {formatNum(basket.totalWeightKg)} кг
                             </span>
@@ -721,7 +752,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'calculator' && <KindnessCalculator />}
+        {activeTab === 'calculator' && <KindnessCalculator prefill={calculatorPrefill} />}
 
         {activeTab === 'analytics' && (
           <ImpactDashboard
@@ -729,6 +760,7 @@ export default function App() {
             donatedPointsTotal={donatedPointsTotal}
             issuedCertFamilyIds={issuedCertFamilyIds}
             onIssueCertificate={handleIssueCertificate}
+            onOpenInCalculator={handleOpenCertInCalculator}
           />
         )}
       </main>

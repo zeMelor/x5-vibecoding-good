@@ -9,6 +9,8 @@ export type FoodCategory =
 
 export type DietaryTag = 'sugar' | 'lactose' | 'gluten' | 'nuts';
 
+export type HouseholdConstraint = 'no_fridge' | 'no_stove';
+
 export type TransportType = 'walk' | 'bike' | 'car';
 
 export type VolunteerOrg =
@@ -68,6 +70,8 @@ export interface FamilyProfile {
   isElderly: boolean;
   restrictions: DietaryTag[];
   restrictionNotes: string;
+  /** Бытовые ограничения получателя (например, нет холодильника или плиты) */
+  householdConstraints?: HouseholdConstraint[];
   daysSinceLastHelp: number;
 }
 

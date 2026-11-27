@@ -13,11 +13,13 @@ import {
 import { VolunteerRoute } from '../types';
 import {
   formatNum,
+  HOUSEHOLD_LABELS,
   pluralizeAddresses,
   pluralizeFamilies,
   pluralizePoints,
   TRANSPORT_LABELS,
 } from '../data/mockData';
+import { StoreChainMark, X5LeafMark } from './X5Badges';
 
 interface VolunteerPanelProps {
   routes: VolunteerRoute[];
@@ -270,8 +272,35 @@ export function VolunteerPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Липкий список рейсов */}
-        <div className="lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+        {/* Липкая колонка: карта X5 Клуба + список рейсов */}
+        <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+          {/* Фирменная карта лояльности X5 Клуба (асимметричный уголок листка X5) */}
+          <div className="x5-botanical-dark rounded-tl-[24px] rounded-br-[24px] rounded-tr-[10px] rounded-bl-[10px] p-5 text-white">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <X5LeafMark size={18} />
+                <span className="text-xs font-semibold tracking-wide text-white">X5 Клуб</span>
+              </div>
+              <span className="text-[11px] text-x5-lime">Карта волонтёра</span>
+            </div>
+            <div className="mt-4 tabular-nums text-2xl font-medium text-white">
+              {(
+                route.volunteer.x5ClubPoints +
+                (isCompleted && !isDonated ? route.x5ClubPointsReward : 0)
+              ).toLocaleString('ru-RU')}{' '}
+              <span className="text-sm font-normal text-x5-lime">баллов</span>
+            </div>
+            <div className="mt-1 text-xs text-white/70">
+              {route.volunteer.name} · {route.volunteer.organization}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-3 text-[11px] text-white/75">
+              <span>За текущий рейс</span>
+              <span className="font-medium text-x5-lime">
+                +{pluralizePoints(route.x5ClubPointsReward)}
+              </span>
+            </div>
+          </div>
+
           <div className="overflow-hidden rounded-card border border-x5-border bg-white">
             <div className="border-b border-x5-border px-5 py-3.5 text-sm font-semibold text-x5-forest">
               Активные рейсы ({routes.length})
@@ -311,8 +340,11 @@ export function VolunteerPanel({
                       <div className="mt-0.5 text-xs text-x5-muted">
                         {r.volunteer.organization}, {TRANSPORT_LABELS[r.volunteer.transport].toLowerCase()}
                       </div>
-                      <div className="mt-1.5 text-xs text-x5-ink">
-                        {r.store.name}, {pluralizeAddresses(r.baskets.length)}
+                      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-x5-ink">
+                        <StoreChainMark chain={r.store.chain} />
+                        <span className="truncate">
+                          {r.store.name}, {pluralizeAddresses(r.baskets.length)}
+                        </span>
                       </div>
                       <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
                         <span className="text-x5-muted">
@@ -413,11 +445,21 @@ export function VolunteerPanel({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {stop.type === 'store' && <StoreChainMark chain={route.store.chain} />}
                         <span className="text-sm font-semibold text-x5-forest">{stop.label}</span>
                         {stop.type === 'store' && (
-                          <span className="ml-2 text-xs text-x5-muted">выдача партии</span>
+                          <span className="text-xs text-x5-muted">выдача партии</span>
                         )}
+                        {stop.basket &&
+                          (stop.basket.family.householdConstraints ?? []).map((hc) => (
+                            <span
+                              key={hc}
+                              className="rounded bg-x5-sage px-1.5 py-0.5 text-[11px] text-x5-muted"
+                            >
+                              {HOUSEHOLD_LABELS[hc]}
+                            </span>
+                          ))}
                       </div>
                       <span className="shrink-0 tabular-nums text-xs text-x5-muted">
                         через {stop.etaMinutes} мин, {formatNum(stop.distanceFromPrevKm)} км

@@ -34,6 +34,12 @@ export interface KindnessBasketResult {
   personDays: number;
   daysForFamily: number;
   kcalPerPersonPerDay: number;
+  /** Среднее количество белка на 1 человеко-день (норма Роспотребнадзора ~65 г) */
+  proteinPerPersonDayG: number;
+  /** Процент закрытия нормы белка (защита от «скрытого голода») */
+  proteinNormPercent: number;
+  /** Для сравнения: сколько белка на человеко-день даёт типичная корзина из одной гречки и макарон */
+  baselineGrainOnlyProteinG: number;
   grechkaPacksEquivalent: number;
   x5ClubPointsCost: number;
 }
@@ -349,6 +355,8 @@ export function buildKindnessBasket(
   const daysForFamily = personDays > 0 ? Number((personDays / members).toFixed(1)) : 0;
   const kcalPerPersonPerDay =
     daysForFamily > 0 ? Math.round(totalKcal / (members * Math.max(1, daysForFamily))) : 0;
+  const proteinPerPersonDayG = personDays > 0 ? Math.round(totalProteinG / personDays) : 0;
+  const proteinNormPercent = Math.min(100, Math.round((proteinPerPersonDayG / 65) * 100));
 
   return {
     lines,
@@ -362,6 +370,9 @@ export function buildKindnessBasket(
     personDays,
     daysForFamily,
     kcalPerPersonPerDay,
+    proteinPerPersonDayG,
+    proteinNormPercent,
+    baselineGrainOnlyProteinG: 42,
     grechkaPacksEquivalent: totalWeightKg > 0 ? Math.max(1, Math.round(totalWeightKg / 0.8)) : 0,
     x5ClubPointsCost: spent * 10, // 10 баллов X5 Клуба = 1 ₽
   };

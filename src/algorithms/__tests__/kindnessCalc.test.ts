@@ -10,6 +10,7 @@ describe('buildKindnessBasket (Калькулятор «Корзины добр�
     expect(res.lines.length).toBeGreaterThanOrEqual(4);
     expect(res.personDays).toBeGreaterThan(0);
     expect(res.totalProteinG).toBeGreaterThan(0);
+    expect(res.proteinPerPersonDayG).toBeGreaterThan(res.baselineGrainOnlyProteinG);
   });
 
   it('строго исключает запрещённые аллергены и диетические ограничения', () => {

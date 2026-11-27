@@ -1,5 +1,5 @@
-import { CheckCircle2, Download, FileSpreadsheet, Heart } from 'lucide-react';
-import { DispatchSummary, FoodCategory } from '../types';
+import { ArrowRight, CheckCircle2, Download, FileSpreadsheet, Heart } from 'lucide-react';
+import { DigitalCertificateSuggestion, DispatchSummary, FoodCategory } from '../types';
 import {
   CATEGORY_LABELS,
   formatNum,
@@ -9,12 +9,14 @@ import {
   pluralizePoints,
   pluralizeRoutes,
 } from '../data/mockData';
+import { StoreChainMark } from './X5Badges';
 
 interface ImpactDashboardProps {
   summary: DispatchSummary;
   donatedPointsTotal: number;
   issuedCertFamilyIds: Set<string>;
   onIssueCertificate: (familyId: string) => void;
+  onOpenInCalculator?: (cert: DigitalCertificateSuggestion) => void;
 }
 
 const CATEGORY_COLORS: Record<FoodCategory, string> = {
@@ -30,6 +32,7 @@ export function ImpactDashboard({
   donatedPointsTotal,
   issuedCertFamilyIds,
   onIssueCertificate,
+  onOpenInCalculator,
 }: ImpactDashboardProps) {
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(summary, null, 2)], {
@@ -195,8 +198,9 @@ export function ImpactDashboard({
                 const optPct = Math.round((r.totalDurationMinutes / r.naiveDurationMinutes) * 100);
                 return (
                   <div key={r.id} className="space-y-1.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                      <span className="font-medium text-x5-forest">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-x5-forest">
+                        <StoreChainMark chain={r.store.chain} />
                         {r.volunteer.name}{' '}
                         <span className="font-normal text-x5-muted">
                           — {r.store.name}, {pluralizeAddresses(r.baskets.length)}
@@ -294,10 +298,21 @@ export function ImpactDashboard({
                         </span>
                       </div>
                       <p className="mt-1 text-x5-muted">{cert.reason}</p>
-                      <div className="mt-3 flex items-center justify-between">
-                        <span className="text-xs text-x5-caption">
-                          {cert.validChains.join(' и ')}
-                        </span>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        {onOpenInCalculator ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenInCalculator(cert)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-x5-green-deep transition hover:text-x5-forest"
+                          >
+                            Собрать в Корзине доброты
+                            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+                          </button>
+                        ) : (
+                          <span className="text-xs text-x5-caption">
+                            {cert.validChains.join(' и ')}
+                          </span>
+                        )}
                         {issued ? (
                           <span className="inline-flex items-center gap-1 font-medium text-x5-green-deep">
                             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />

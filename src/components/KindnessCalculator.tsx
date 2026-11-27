@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, HeartHandshake } from 'lucide-react';
 import { DietaryTag } from '../types';
 import { buildKindnessBasket } from '../algorithms/kindnessCalc';
 import { formatNum, pluralize, TAG_LABELS } from '../data/mockData';
+
+export interface CalculatorPrefill {
+  budgetRub: number;
+  familyMembers: number;
+  restrictions: DietaryTag[];
+  familyLabel?: string;
+}
 
 const BUDGET_PRESETS = [1000, 1500, 2500, 5000];
 const DIET_OPTIONS: { tag: DietaryTag; label: string }[] = [
@@ -12,11 +19,18 @@ const DIET_OPTIONS: { tag: DietaryTag; label: string }[] = [
   { tag: 'nuts', label: 'Без орехов' },
 ];
 
-export function KindnessCalculator() {
-  const [budgetRub, setBudgetRub] = useState(2000);
-  const [familyMembers, setFamilyMembers] = useState(3);
-  const [restrictions, setRestrictions] = useState<DietaryTag[]>([]);
+export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | null }) {
+  const [budgetRub, setBudgetRub] = useState(prefill?.budgetRub ?? 2000);
+  const [familyMembers, setFamilyMembers] = useState(prefill?.familyMembers ?? 3);
+  const [restrictions, setRestrictions] = useState<DietaryTag[]>(prefill?.restrictions ?? []);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setBudgetRub(prefill.budgetRub);
+    setFamilyMembers(prefill.familyMembers);
+    setRestrictions(prefill.restrictions);
+  }, [prefill]);
 
   const basket = useMemo(
     () => buildKindnessBasket(budgetRub, familyMembers, restrictions),
@@ -58,8 +72,9 @@ export function KindnessCalculator() {
             Калькулятор «Корзины доброты»
           </h1>
           <p className="mt-1 text-sm text-x5-muted">
-            Подбор сбалансированного продуктового набора по ценам «Пятёрочки» с расчётом БЖУ,
-            калорийности и баллов X5 Клуба
+            {prefill?.familyLabel
+              ? `Подбор под цифровой сертификат для: ${prefill.familyLabel}`
+              : 'Подбор сбалансированного продуктового набора по ценам «Пятёрочки» с защитой от дефицита белка'}
           </p>
         </div>
 
@@ -239,6 +254,20 @@ export function KindnessCalculator() {
                 </span>
               </div>
             </div>
+            <div className="mt-4 rounded-xl bg-x5-mint p-3.5 text-xs">
+              <div className="font-semibold text-x5-forest">
+                Защита от «скрытого голода» (норма Роспотребнадзора)
+              </div>
+              <div className="mt-1 text-x5-muted tabular-nums">
+                В этом наборе{' '}
+                <span className="font-semibold text-x5-green-deep">
+                  {basket.proteinPerPersonDayG} г белка в день
+                </span>{' '}
+                ({basket.proteinNormPercent}% суточной нормы) против ~
+                {basket.baselineGrainOnlyProteinG} г в типовом наборе из одних круп и макарон.
+              </div>
+            </div>
+
             <div className="mt-4 flex items-start gap-2 border-t border-x5-border pt-3 text-xs text-x5-muted">
               <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-x5-green" strokeWidth={1.8} />
               <span>

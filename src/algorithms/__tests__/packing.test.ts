@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateBaskets, validateFoodSafety } from '../packing';
+import { allocateBaskets, hasHouseholdConflict, validateFoodSafety } from '../packing';
 import {
   DEFAULT_DISPATCH_WEIGHTS,
   INITIAL_BATCH_ITEMS,
@@ -108,6 +108,7 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
 
       for (const alloc of basket.items) {
         expect(validateFoodSafety(alloc.item, basket.store)).toBeUndefined();
+        expect(hasHouseholdConflict(alloc.item, basket.family)).toBe(false);
         for (const tag of alloc.item.tags) {
           expect(basket.family.restrictions).not.toContain(tag);
         }
@@ -172,5 +173,40 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
 
     expect(fairnessFirst.baskets.find((b) => b.family.id === 'far-waiting')).toBeDefined();
     expect(distanceFirst.baskets.find((b) => b.family.id === 'near-recent')).toBeDefined();
+  });
+
+  it('учитывает бытовые условия получателей (без холодильника / без плиты)', () => {
+    const noFridgeFamily = INITIAL_FAMILIES.find((f) =>
+      f.householdConstraints?.includes('no_fridge')
+    )!;
+    const noStoveFamily = INITIAL_FAMILIES.find((f) =>
+      f.householdConstraints?.includes('no_stove')
+    )!;
+
+    const dairyItem: FoodBatchItem = {
+      id: 'hc-dairy',
+      storeId: 'store-3',
+      name: 'Йогурт натуральный',
+      category: 'dairy',
+      quantity: 3,
+      unit: 'шт',
+      weightKgPerUnit: 0.35,
+      ttlHours: 8,
+      tags: ['lactose'],
+    };
+    const rawGrainItem: FoodBatchItem = {
+      id: 'hc-rice',
+      storeId: 'store-4',
+      name: 'Рис круглозёрный',
+      category: 'grocery',
+      quantity: 3,
+      unit: 'пач',
+      weightKgPerUnit: 0.8,
+      ttlHours: 48,
+      tags: [],
+    };
+
+    expect(hasHouseholdConflict(dairyItem, noFridgeFamily)).toBe(true);
+    expect(hasHouseholdConflict(rawGrainItem, noStoveFamily)).toBe(true);
   });
 });

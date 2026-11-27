@@ -159,4 +159,17 @@ describe('runFoodsharingDispatch (CVRPTW + холодовая цепь + Циф�
     expect(summary.certificateSuggestions[0].family.id).toBe(celiacFamily.id);
     expect(summary.certificateSuggestions[0].recommendedAmountRub).toBeGreaterThanOrEqual(1000);
   });
+
+  it('равномерно охватывает все 4 магазина X5 по территориальному зонированию', () => {
+    const summary = runFoodsharingDispatch(
+      INITIAL_BATCH_ITEMS,
+      INITIAL_STORES,
+      INITIAL_FAMILIES,
+      INITIAL_VOLUNTEERS
+    );
+
+    const activeStoreIds = new Set(summary.routes.map((r) => r.store.id));
+    expect(activeStoreIds.size).toBe(4);
+    expect(summary.routes.length).toBeGreaterThanOrEqual(4);
+  });
 });

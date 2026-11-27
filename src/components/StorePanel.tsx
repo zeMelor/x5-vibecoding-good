@@ -14,6 +14,7 @@ import {
 import { FoodBatchItem, LlmConfig, Store } from '../types';
 import { CATEGORY_LABELS, DEMO_INVOICE_PRESETS, formatNum, TAG_LABELS } from '../data/mockData';
 import { getEnvLlmConfig, parseInvoiceSmart, parseInvoiceText } from '../services/aiParser';
+import { StoreChainMark } from './X5Badges';
 
 interface StorePanelProps {
   stores: Store[];
@@ -383,7 +384,8 @@ export function StorePanel({
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {store && <StoreChainMark chain={store.chain} />}
                       <span className="text-sm font-medium text-x5-forest">{item.name}</span>
                       <span className="text-xs text-x5-muted">{store?.name}</span>
                     </div>

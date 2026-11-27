@@ -62,6 +62,11 @@ export const TAG_LABELS: Record<string, string> = {
   nuts: 'Орехи',
 };
 
+export const HOUSEHOLD_LABELS: Record<string, string> = {
+  no_fridge: 'Нет холодильника',
+  no_stove: 'Нет плиты (только чайник)',
+};
+
 export const TRANSPORT_LABELS: Record<string, string> = {
   walk: 'Пеший',
   bike: 'Велосипед',
@@ -378,6 +383,7 @@ export const INITIAL_FAMILIES: FamilyProfile[] = [
     isElderly: true,
     restrictions: ['sugar'],
     restrictionNotes: 'Без сладкого',
+    householdConstraints: ['no_fridge'],
     daysSinceLastHelp: 9,
   },
   {
@@ -450,6 +456,7 @@ export const INITIAL_FAMILIES: FamilyProfile[] = [
     isElderly: true,
     restrictions: [],
     restrictionNotes: 'Без ограничений',
+    householdConstraints: ['no_stove'],
     daysSinceLastHelp: 11,
   },
 ];
