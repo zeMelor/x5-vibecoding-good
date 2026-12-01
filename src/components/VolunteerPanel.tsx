@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   Download,
   FileText,
   Heart,
+  Printer,
   Receipt,
   Snowflake,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
   pluralizePoints,
   TRANSPORT_LABELS,
 } from '../data/mockData';
+import { buildRouteA4Model, formatUnitRu } from '../utils/printFormatters';
 import { StoreChainMark, X5LeafMark } from './X5Badges';
 
 interface VolunteerPanelProps {
@@ -43,14 +45,7 @@ function initials(fullName: string): string {
     .toUpperCase();
 }
 
-function formatUnit(qty: number, unit: string): string {
-  if (unit === 'сет') return pluralize(qty, 'сетка', 'сетки', 'сеток');
-  if (unit === 'пач') return pluralize(qty, 'пачка', 'пачки', 'пачек');
-  if (unit === 'уп') return pluralize(qty, 'упаковка', 'упаковки', 'упаковок');
-  if (unit === 'бут') return pluralize(qty, 'бутылка', 'бутылки', 'бутылок');
-  if (unit === 'шт') return `${qty} шт.`;
-  return `${qty} ${unit}`;
-}
+const formatUnit = formatUnitRu;
 
 function downloadHandoverAct(route: VolunteerRoute) {
   const dateStr = new Date().toLocaleString('ru-RU');
@@ -233,8 +228,9 @@ export function VolunteerPanel({
   }, [forceShowReceipt]);
 
   const route = routes[activeIdx] ?? routes[0];
+  const a4Route = useMemo(() => (route ? buildRouteA4Model(route) : null), [route]);
 
-  if (!route) {
+  if (!route || !a4Route) {
     return (
       <div className="rounded-card border border-x5-border bg-white p-10 text-center text-sm text-x5-muted">
         Сначала добавьте партии во вкладке «Магазин», чтобы сформировать маршруты.
@@ -286,14 +282,26 @@ export function VolunteerPanel({
   const visibleStops = route.stops.slice(1);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-medium tracking-tight text-x5-forest sm:text-[30px] sm:leading-[1.15]">
-          Маршрутный лист волонтёра
-        </h1>
-        <p className="mt-1 text-sm text-x5-muted">
-          Выдача в магазине, электронный акт передачи и начисление баллов X5 Клуба
-        </p>
+    <>
+    <div className="space-y-6 print:hidden">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-medium tracking-tight text-x5-forest sm:text-[30px] sm:leading-[1.15]">
+            Маршрутный лист волонтёра
+          </h1>
+          <p className="mt-1 text-sm text-x5-muted">
+            Выдача в магазине, электронный акт передачи и начисление баллов X5 Клуба
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-2 rounded-full bg-x5-forest px-4 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+        >
+          <Printer className="h-3.5 w-3.5 text-x5-lime" strokeWidth={1.8} />
+          Печать маршрута A4
+        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -810,5 +818,116 @@ export function VolunteerPanel({
         </div>
       </div>
     </div>
+
+    {/* Чистый печатный маршрутный лист и АПП формата A4 */}
+    <section
+      className="hidden print:block text-black"
+      aria-label="Печатный маршрутный лист волонтёра A4"
+    >
+      <div className="border-b-2 border-[#042E09] pb-3">
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#3A8918]">
+              Выручаем.AI · X5 × Фонд «Выручаем»
+            </div>
+            <h1 className="mt-1 text-xl font-semibold text-[#042E09]">
+              Маршрутный лист волонтёра и Акт приёма-передачи
+            </h1>
+          </div>
+          <div className="text-right text-xs text-neutral-600 tabular-nums">
+            <div className="font-semibold text-[#042E09]">{a4Route.docNumber}</div>
+            <div>{a4Route.dateLabel}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3 border border-neutral-300 bg-neutral-50 p-3 text-xs">
+        <div className="space-y-1">
+          <div>
+            <strong>Площадка-донор:</strong> {a4Route.storeName}
+          </div>
+          <div className="text-neutral-700">{a4Route.storeAddress}</div>
+          <div>
+            <strong>Код выдачи на кассе:</strong>{' '}
+            <span className="font-mono font-semibold">{a4Route.checkoutCode}</span>
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div>
+            <strong>Волонтёр:</strong> {a4Route.volunteerName} ({a4Route.volunteerOrg})
+          </div>
+          <div>
+            <strong>Транспорт / режим:</strong> {a4Route.transportLabel} · {a4Route.coldChainLabel}
+          </div>
+          <div className="tabular-nums">
+            <strong>Итого:</strong> {a4Route.totalWeightLabel} · {a4Route.familiesCountLabel} ·{' '}
+            {a4Route.totalDistanceLabel} ({a4Route.totalDurationLabel})
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-4 border border-neutral-300 px-3 py-2 text-[11px]">
+        <span className="font-semibold text-[#042E09]">Контроль при выдаче в магазине:</span>
+        <span>[ ] Сроки годности сверены</span>
+        <span>[ ] Упаковка не повреждена</span>
+        <span>[ ] Температурный режим соблюдён</span>
+      </div>
+
+      <table className="mt-4 w-full border-collapse text-xs">
+        <thead>
+          <tr className="border-b-2 border-neutral-800 text-left text-[11px] uppercase text-neutral-700">
+            <th className="w-7 py-2 pr-2">№</th>
+            <th className="py-2 pr-2">Получатель и условия</th>
+            <th className="py-2 pr-2">Состав продуктового набора</th>
+            <th className="w-20 py-2 pr-2 text-right">Вес / ETA</th>
+            <th className="w-28 py-2 text-right">Подпись</th>
+          </tr>
+        </thead>
+        <tbody>
+          {a4Route.stops.map((stop) => (
+            <tr key={stop.stepNumber} className="border-b border-neutral-200 align-top">
+              <td className="py-2.5 pr-2 font-semibold text-[#042E09]">{stop.stepNumber}</td>
+              <td className="py-2.5 pr-2">
+                <div className="font-semibold text-neutral-900">{stop.familyLabel}</div>
+                <div className="mt-0.5 text-[11px] text-neutral-600">
+                  {stop.membersLabel} · {stop.dietAndHousehold}
+                </div>
+              </td>
+              <td className="py-2.5 pr-2">
+                <ul className="space-y-0.5">
+                  {stop.itemsSummary.map((itemText, i) => (
+                    <li key={i}>• {itemText}</li>
+                  ))}
+                </ul>
+                <div className="mt-1 text-[10px] text-neutral-600">
+                  <strong>Ясный рецепт (Food.ru):</strong> {stop.recipeTitle} — {stop.recipeSteps}
+                </div>
+              </td>
+              <td className="py-2.5 pr-2 text-right tabular-nums">
+                <div className="font-semibold">{stop.weightLabel}</div>
+                <div className="text-[10px] text-neutral-600">{stop.etaLabel}</div>
+              </td>
+              <td className="py-2.5 text-right text-neutral-400">____________</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="mt-6 grid grid-cols-2 gap-6 border-t border-neutral-300 pt-4 text-xs text-neutral-700">
+        <div>
+          <div>Сдал (сотрудник магазина): ________________________</div>
+          <div className="mt-1 text-[10px] text-neutral-500">
+            Запрещённые категории (сырое мясо/рыба, алкоголь, просрочка) отсутствуют
+          </div>
+        </div>
+        <div className="text-right">
+          <div>Принял (волонтёр): ________________________</div>
+          <div className="mt-1 text-[10px] text-neutral-500">
+            Сформировано в Выручаем.AI · начисление баллов X5 Клуба после закрытия рейса
+          </div>
+        </div>
+      </div>
+    </section>
+    </>
   );
 }

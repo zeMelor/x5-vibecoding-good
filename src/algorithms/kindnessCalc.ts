@@ -12,7 +12,73 @@ export interface ShelfProduct {
   fatG: number;
   carbsG: number;
   tags: DietaryTag[];
+  /** Требует ли продукт варки/готовки на плите (исключается при бытовом ограничении «Нет плиты») */
+  requiresCooking?: boolean;
 }
+
+export interface KindnessBasketOptions {
+  /** Нет плиты — только готовые продукты, консервы и быстрое заваривание кипятком */
+  noStove?: boolean;
+}
+
+export interface RecipientPreset {
+  id: string;
+  title: string;
+  subtitle: string;
+  budgetRub: number;
+  familyMembers: number;
+  restrictions: DietaryTag[];
+  noStove: boolean;
+}
+
+/** 5 типовых шаблонов получателей фонда «Выручаем» */
+export const RECIPIENT_PRESETS: RecipientPreset[] = [
+  {
+    id: 'pensioner',
+    title: 'Пенсионер',
+    subtitle: '1 чел. · без сахара',
+    budgetRub: 1500,
+    familyMembers: 1,
+    restrictions: ['sugar'],
+    noStove: false,
+  },
+  {
+    id: 'family-2-1',
+    title: 'Семья 2+1',
+    subtitle: '3 чел. · базовый рацион',
+    budgetRub: 2500,
+    familyMembers: 3,
+    restrictions: [],
+    noStove: false,
+  },
+  {
+    id: 'large-family',
+    title: 'Многодетная семья',
+    subtitle: '5 чел. · запас на неделю',
+    budgetRub: 4500,
+    familyMembers: 5,
+    restrictions: [],
+    noStove: false,
+  },
+  {
+    id: 'no-stove',
+    title: 'Без плиты',
+    subtitle: '1 чел. · только чайник',
+    budgetRub: 1500,
+    familyMembers: 1,
+    restrictions: [],
+    noStove: true,
+  },
+  {
+    id: 'allergy-care',
+    title: 'Особая диета',
+    subtitle: '2 чел. · без глютена и лактозы',
+    budgetRub: 2500,
+    familyMembers: 2,
+    restrictions: ['gluten', 'lactose'],
+    noStove: false,
+  },
+];
 
 export interface KindnessBasketLine {
   product: ShelfProduct;
@@ -34,7 +100,7 @@ export interface KindnessBasketResult {
   personDays: number;
   daysForFamily: number;
   kcalPerPersonPerDay: number;
-  /** Среднее количество белка на 1 человеко-день (норма Роспотребнадзора ~65 г) */
+  /** Среднее количество белка на 1 человеко-день (норма Роспотребнадзора МР 2.3.1.0253-21 ~65 г) */
   proteinPerPersonDayG: number;
   /** Процент закрытия нормы белка (защита от «скрытого голода») */
   proteinNormPercent: number;
@@ -42,6 +108,7 @@ export interface KindnessBasketResult {
   baselineGrainOnlyProteinG: number;
   grechkaPacksEquivalent: number;
   x5ClubPointsCost: number;
+  noStoveApplied: boolean;
 }
 
 /** Реалистичный ассортимент долгого хранения «Пятёрочки» для акции «Корзина доброты» */
@@ -58,6 +125,7 @@ export const KINDNESS_CATALOG: ShelfProduct[] = [
     fatG: 26,
     carbsG: 496,
     tags: [],
+    requiresCooking: true,
   },
   {
     id: 'k-rice',
@@ -71,6 +139,7 @@ export const KINDNESS_CATALOG: ShelfProduct[] = [
     fatG: 5,
     carbsG: 624,
     tags: [],
+    requiresCooking: true,
   },
   {
     id: 'k-pasta',
@@ -84,6 +153,7 @@ export const KINDNESS_CATALOG: ShelfProduct[] = [
     fatG: 7,
     carbsG: 320,
     tags: ['gluten'],
+    requiresCooking: true,
   },
   {
     id: 'k-oats',
@@ -97,6 +167,21 @@ export const KINDNESS_CATALOG: ShelfProduct[] = [
     fatG: 31,
     carbsG: 305,
     tags: ['gluten'],
+    requiresCooking: false,
+  },
+  {
+    id: 'k-crispbread',
+    name: 'Хлебцы гречневые, 100 г',
+    group: 'Крупы и гарниры',
+    unitLabel: 'уп.',
+    weightKg: 0.1,
+    priceRub: 64,
+    kcalPerUnit: 330,
+    proteinG: 12,
+    fatG: 3,
+    carbsG: 62,
+    tags: [],
+    requiresCooking: false,
   },
   {
     id: 'k-beans',
@@ -188,6 +273,7 @@ export const KINDNESS_CATALOG: ShelfProduct[] = [
     fatG: 8,
     carbsG: 326,
     tags: [],
+    requiresCooking: true,
   },
   {
     id: 'k-oil',
@@ -247,12 +333,16 @@ const GROUP_ORDER: ShelfProduct['group'][] = [
 export function buildKindnessBasket(
   budgetRub: number,
   familyMembers: number,
-  restrictions: DietaryTag[]
+  restrictions: DietaryTag[],
+  options: KindnessBasketOptions = {}
 ): KindnessBasketResult {
   const safeBudget = Math.max(0, Math.round(budgetRub));
   const members = Math.max(1, Math.round(familyMembers));
+  const noStove = Boolean(options.noStove);
   const allowed = KINDNESS_CATALOG.filter(
-    (p) => !p.tags.some((t) => restrictions.includes(t))
+    (p) =>
+      !p.tags.some((t) => restrictions.includes(t)) &&
+      (!noStove || !p.requiresCooking)
   );
 
   const counts = new Map<string, number>();
@@ -375,5 +465,6 @@ export function buildKindnessBasket(
     baselineGrainOnlyProteinG: 42,
     grechkaPacksEquivalent: totalWeightKg > 0 ? Math.max(1, Math.round(totalWeightKg / 0.8)) : 0,
     x5ClubPointsCost: spent * 10, // 10 баллов X5 Клуба = 1 ₽
+    noStoveApplied: noStove,
   };
 }

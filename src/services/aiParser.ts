@@ -51,8 +51,9 @@ function detectCategoryAndTags(name: string): {
  */
 export function parseInvoiceText(text: string, storeId: string, store?: Store): FoodBatchItem[] {
   const cleaned = text.replace(/^[^:]+:\s*/, '');
+  // Не режем по десятичной запятой между цифрами (например, «до 3,5ч» или «1,5 кг»)
   const chunks = cleaned
-    .split(/[,;\n]+/)
+    .split(/(?:[;\n]|,(?!\d)|(?<!\d),)+/)
     .map((c) => c.trim())
     .filter(Boolean);
 

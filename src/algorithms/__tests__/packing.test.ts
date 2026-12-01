@@ -6,7 +6,7 @@ import {
   INITIAL_FAMILIES,
   INITIAL_STORES,
 } from '../../data/mockData';
-import { FoodBatchItem } from '../../types';
+import { FamilyProfile, FoodBatchItem } from '../../types';
 import { distanceKm } from '../geo';
 
 describe('validateFoodSafety (Регламент X5 + холодовая цепь)', () => {
@@ -22,30 +22,59 @@ describe('validateFoodSafety (Регламент X5 + холодовая цеп�
     tags: ['gluten'],
   };
 
-  it('отклоняет просрочку с TTL <= 0', () => {
+  it('отклоняет просрочку с TTL = 0', () => {
     expect(validateFoodSafety({ ...baseItem, ttlHours: 0 })).toMatch(/истёкший срок/i);
-    expect(validateFoodSafety({ ...baseItem, ttlHours: -2 })).toMatch(/истёкший срок/i);
   });
 
-  it('отклоняет сырое мясо, рыбу, алкоголь и повреждённую упаковку', () => {
+  it('отклоняет просрочку с отрицательным TTL', () => {
+    expect(validateFoodSafety({ ...baseItem, ttlHours: -2.5 })).toMatch(/истёкший срок/i);
+  });
+
+  it('отклоняет сырое мясо, курицу, фарш, говядину и свинину', () => {
     expect(validateFoodSafety({ ...baseItem, name: 'Сырое филе курицы' })).toMatch(/сырое мясо/i);
-    expect(validateFoodSafety({ ...baseItem, name: 'Форель свежая рыба' })).toMatch(/сырое мясо/i);
-    expect(validateFoodSafety({ ...baseItem, name: 'Вино красное сухое' })).toMatch(/алкогол/i);
-    expect(validateFoodSafety({ ...baseItem, name: 'Йогурт вздутая упаковка' })).toMatch(/упаковк/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Фарш домашний охлаждённый' })).toMatch(/сырое мясо/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Говядина вырезка' })).toMatch(/сырое мясо/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Свинина лопатка' })).toMatch(/сырое мясо/i);
   });
 
-  it('соблюдает регламент холодовой цепи X5: блокирует молочку в рознице без термозоны, но допускает в дарксторе', () => {
+  it('отклоняет рыбу и морепродукты (креветки)', () => {
+    expect(validateFoodSafety({ ...baseItem, name: 'Форель свежая рыба' })).toMatch(/сырое мясо/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Креветки королевские' })).toMatch(/сырое мясо/i);
+  });
+
+  it('отклоняет любую алкогольную продукцию', () => {
+    expect(validateFoodSafety({ ...baseItem, name: 'Вино красное сухое' })).toMatch(/алкогол/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Пиво светлое' })).toMatch(/алкогол/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Шампанское брют' })).toMatch(/алкогол/i);
+  });
+
+  it('отклоняет повреждённую, вздутую, испорченную продукцию и просрочку по названию', () => {
+    expect(validateFoodSafety({ ...baseItem, name: 'Йогурт вздутая упаковка' })).toMatch(/упаковк/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Хлеб с плесенью' })).toMatch(/упаковк/i);
+    expect(validateFoodSafety({ ...baseItem, name: 'Просроченный кефир' })).toMatch(/истёкший срок/i);
+  });
+
+  it('соблюдает регламент холодовой цепи X5: блокирует молочку в рознице без термозоны, но допускает в дарксторе и Перекрёстке', () => {
     const dairyItem: FoodBatchItem = {
       ...baseItem,
       name: 'Молоко 2.5%',
       category: 'dairy',
       tags: ['lactose'],
     };
-    const pyaterochkaNoCold = INITIAL_STORES.find((s) => !s.hasColdChain)!;
-    const darkstoreWithCold = INITIAL_STORES.find((s) => s.hasColdChain)!;
+    const pyaterochka = INITIAL_STORES.find((s) => s.chain === 'Пятёрочка')!;
+    const chizhik = INITIAL_STORES.find((s) => s.chain === 'Чижик')!;
+    const perekrestok = INITIAL_STORES.find((s) => s.chain === 'Перекрёсток')!;
+    const darkstore = INITIAL_STORES.find((s) => s.chain === 'Даркстор X5')!;
 
-    expect(validateFoodSafety(dairyItem, pyaterochkaNoCold)).toMatch(/холодовая цепь/i);
-    expect(validateFoodSafety(dairyItem, darkstoreWithCold)).toBeUndefined();
+    expect(validateFoodSafety(dairyItem, pyaterochka)).toMatch(/холодовая цепь/i);
+    expect(validateFoodSafety(dairyItem, chizhik)).toMatch(/холодовая цепь/i);
+    expect(validateFoodSafety(dairyItem, perekrestok)).toBeUndefined();
+    expect(validateFoodSafety(dairyItem, darkstore)).toBeUndefined();
+  });
+
+  it('сохраняет заранее проставленную причину отклонения', () => {
+    const preRejected: FoodBatchItem = { ...baseItem, rejectedReason: 'Ручной брак' };
+    expect(validateFoodSafety(preRejected, INITIAL_STORES[0])).toBe('Ручной брак');
   });
 
   it('допускает безопасные продукты с положительным TTL', () => {
@@ -53,7 +82,54 @@ describe('validateFoodSafety (Регламент X5 + холодовая цеп�
   });
 });
 
-describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные рецепты)', () => {
+describe('hasHouseholdConflict (Бытовые условия получателей)', () => {
+  const baseFamily: FamilyProfile = {
+    ...INITIAL_FAMILIES[0],
+    householdConstraints: [],
+  };
+
+  const makeItem = (overrides: Partial<FoodBatchItem>): FoodBatchItem => ({
+    id: 'hc-item',
+    storeId: 'store-1',
+    name: 'Яблоки сезонные',
+    category: 'produce',
+    quantity: 2,
+    unit: 'кг',
+    weightKgPerUnit: 1,
+    ttlHours: 12,
+    tags: [],
+    ...overrides,
+  });
+
+  it('не находит конфликтов, если бытовых ограничений нет', () => {
+    expect(hasHouseholdConflict(makeItem({ category: 'dairy', ttlHours: 2 }), baseFamily)).toBe(false);
+    expect(
+      hasHouseholdConflict(makeItem({ name: 'Картофель мытый' }), {
+        ...baseFamily,
+        householdConstraints: undefined,
+      })
+    ).toBe(false);
+  });
+
+  it('при no_fridge исключает молочную продукцию и скоропорт с TTL < 5 ч', () => {
+    const noFridge = { ...baseFamily, householdConstraints: ['no_fridge' as const] };
+    expect(hasHouseholdConflict(makeItem({ category: 'dairy', ttlHours: 24 }), noFridge)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ category: 'bread', ttlHours: 3.5 }), noFridge)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ category: 'produce', ttlHours: 6 }), noFridge)).toBe(false);
+  });
+
+  it('при no_stove исключает сырой картофель, рис, гречку и макароны, но допускает фрукты и хлеб', () => {
+    const noStove = { ...baseFamily, householdConstraints: ['no_stove' as const] };
+    expect(hasHouseholdConflict(makeItem({ name: 'Картофель мытый' }), noStove)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ name: 'Рис круглозёрный' }), noStove)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ name: 'Гречка ядрица' }), noStove)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ name: 'Макароны перья' }), noStove)).toBe(true);
+    expect(hasHouseholdConflict(makeItem({ name: 'Яблоки сезонные' }), noStove)).toBe(false);
+    expect(hasHouseholdConflict(makeItem({ name: 'Батон нарезной', category: 'bread' }), noStove)).toBe(false);
+  });
+});
+
+describe('allocateBaskets (Constrained Multi-Objective Packing + Вороной)', () => {
   it('соблюдает 100% жёстких ограничений и генерирует «Ясный рецепт» для каждой корзины', () => {
     const itemsWithForbidden: FoodBatchItem[] = [
       ...INITIAL_BATCH_ITEMS,
@@ -81,7 +157,7 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
       },
       {
         id: 'bad-3',
-        storeId: 'store-1', // Пятёрочка без холодовой цепи
+        storeId: 'store-1',
         name: 'Молоко пастеризованное 1л',
         category: 'dairy',
         quantity: 3,
@@ -104,7 +180,8 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
 
     for (const basket of baskets) {
       expect(basket.clearRecipe.title.length).toBeGreaterThan(3);
-      expect(basket.clearRecipe.steps.length).toBeGreaterThan(10);
+      expect(basket.clearRecipe.stepsList).toHaveLength(3);
+      expect(basket.aiExplanation.length).toBeGreaterThan(10);
 
       for (const alloc of basket.items) {
         expect(validateFoodSafety(alloc.item, basket.store)).toBeUndefined();
@@ -134,6 +211,7 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
         daysSinceLastHelp: 1,
         membersCount: 2,
         restrictions: [],
+        householdConstraints: [],
       },
       {
         ...INITIAL_FAMILIES[1],
@@ -142,6 +220,7 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
         daysSinceLastHelp: 14,
         membersCount: 2,
         restrictions: [],
+        householdConstraints: [],
       },
     ];
     const limitedItems: FoodBatchItem[] = [
@@ -175,38 +254,144 @@ describe('allocateBaskets (Constrained Multi-Objective Packing + Ясные ре
     expect(distanceFirst.baskets.find((b) => b.family.id === 'near-recent')).toBeDefined();
   });
 
-  it('учитывает бытовые условия получателей (без холодильника / без плиты)', () => {
-    const noFridgeFamily = INITIAL_FAMILIES.find((f) =>
-      f.householdConstraints?.includes('no_fridge')
-    )!;
-    const noStoveFamily = INITIAL_FAMILIES.find((f) =>
-      f.householdConstraints?.includes('no_stove')
-    )!;
-
-    const dairyItem: FoodBatchItem = {
-      id: 'hc-dairy',
-      storeId: 'store-3',
-      name: 'Йогурт натуральный',
-      category: 'dairy',
-      quantity: 3,
-      unit: 'шт',
-      weightKgPerUnit: 0.35,
-      ttlHours: 8,
-      tags: ['lactose'],
+  it('не отдаёт скоропорт (< 4 ч) семьям дальше 3.8 км от магазина', () => {
+    const store = INITIAL_STORES[0];
+    const farFamily: FamilyProfile = {
+      ...INITIAL_FAMILIES[0],
+      id: 'very-far',
+      coords: { lat: 55.85, lon: 37.75 },
+      restrictions: [],
+      householdConstraints: [],
     };
-    const rawGrainItem: FoodBatchItem = {
-      id: 'hc-rice',
-      storeId: 'store-4',
-      name: 'Рис круглозёрный',
-      category: 'grocery',
-      quantity: 3,
-      unit: 'пач',
-      weightKgPerUnit: 0.8,
-      ttlHours: 48,
+    const urgentBread: FoodBatchItem = {
+      id: 'urg-1',
+      storeId: store.id,
+      name: 'Батон свежий',
+      category: 'bread',
+      quantity: 5,
+      unit: 'шт',
+      weightKgPerUnit: 0.4,
+      ttlHours: 2.5,
+      tags: ['gluten'],
+    };
+
+    const { baskets, unallocatedItems } = allocateBaskets([urgentBread], [store], [farFamily]);
+    expect(baskets).toHaveLength(0);
+    expect(unallocatedItems).toHaveLength(1);
+    expect(unallocatedItems[0].quantity).toBe(5);
+  });
+
+  it('ограничивает долю одной категории в корзине (не более 55% после 1.5 кг)', () => {
+    const store = INITIAL_STORES[0];
+    const fam: FamilyProfile = {
+      ...INITIAL_FAMILIES[0],
+      id: 'one-fam',
+      coords: store.coords,
+      membersCount: 4,
+      restrictions: [],
+      householdConstraints: [],
+    };
+    const breadFlood: FoodBatchItem[] = [
+      {
+        id: 'bf-1',
+        storeId: store.id,
+        name: 'Батон нарезной',
+        category: 'bread',
+        quantity: 30,
+        unit: 'шт',
+        weightKgPerUnit: 0.5,
+        ttlHours: 6,
+        tags: [],
+      },
+    ];
+
+    const { baskets, unallocatedItems } = allocateBaskets(breadFlood, [store], [fam]);
+    expect(baskets).toHaveLength(1);
+    // Остановится, как только вес > 1.5 кг (2 кг = 4 батона), не завалив семью 30 батонами
+    expect(baskets[0].totalWeightKg).toBeLessThanOrEqual(2.5);
+    expect(unallocatedItems[0].quantity).toBeGreaterThan(20);
+  });
+
+  it('игнорирует позиции с нулевым количеством и корректно обрабатывает пустую партию', () => {
+    const zeroItem: FoodBatchItem = {
+      id: 'zero-1',
+      storeId: 'store-1',
+      name: 'Яблоки',
+      category: 'produce',
+      quantity: 0,
+      unit: 'кг',
+      weightKgPerUnit: 1,
+      ttlHours: 12,
       tags: [],
     };
 
-    expect(hasHouseholdConflict(dairyItem, noFridgeFamily)).toBe(true);
-    expect(hasHouseholdConflict(rawGrainItem, noStoveFamily)).toBe(true);
+    const resZero = allocateBaskets([zeroItem], INITIAL_STORES, INITIAL_FAMILIES);
+    expect(resZero.baskets).toHaveLength(0);
+    expect(resZero.unallocatedItems).toHaveLength(0);
+    expect(resZero.rejectedItems).toHaveLength(0);
+
+    const resEmpty = allocateBaskets([], INITIAL_STORES, INITIAL_FAMILIES);
+    expect(resEmpty.baskets).toHaveLength(0);
+  });
+
+  it('привязывает каждую семью строго к одному магазину (не дробит корзину между сетями)', () => {
+    const { baskets } = allocateBaskets(INITIAL_BATCH_ITEMS, INITIAL_STORES, INITIAL_FAMILIES);
+    const seenFamilies = new Set<string>();
+    for (const b of baskets) {
+      expect(seenFamilies.has(b.family.id)).toBe(false);
+      seenFamilies.add(b.family.id);
+      for (const a of b.items) {
+        expect(a.item.storeId).toBe(b.store.id);
+      }
+    }
+  });
+
+  it('рассчитывает diversityScore от 25 до 100 и daysCovered >= 1', () => {
+    const { baskets } = allocateBaskets(INITIAL_BATCH_ITEMS, INITIAL_STORES, INITIAL_FAMILIES);
+    for (const b of baskets) {
+      expect(b.diversityScore).toBeGreaterThanOrEqual(25);
+      expect(b.diversityScore).toBeLessThanOrEqual(100);
+      expect(b.daysCovered).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('использует резервный проход overflow, если в ближайшем магазине товар несовместим по диете', () => {
+    const nearStore = INITIAL_STORES[0];
+    const backupStore = INITIAL_STORES[1];
+    const fam: FamilyProfile = {
+      ...INITIAL_FAMILIES[0],
+      id: 'gluten-free-near-s1',
+      coords: nearStore.coords,
+      restrictions: ['gluten'],
+      householdConstraints: [],
+    };
+    const items: FoodBatchItem[] = [
+      {
+        id: 's1-bread',
+        storeId: nearStore.id,
+        name: 'Батон нарезной',
+        category: 'bread',
+        quantity: 5,
+        unit: 'шт',
+        weightKgPerUnit: 0.4,
+        ttlHours: 6,
+        tags: ['gluten'],
+      },
+      {
+        id: 's2-apples',
+        storeId: backupStore.id,
+        name: 'Яблоки сезонные',
+        category: 'produce',
+        quantity: 4,
+        unit: 'кг',
+        weightKgPerUnit: 1,
+        ttlHours: 24,
+        tags: [],
+      },
+    ];
+
+    const { baskets } = allocateBaskets(items, [nearStore, backupStore], [fam]);
+    expect(baskets).toHaveLength(1);
+    expect(baskets[0].store.id).toBe(backupStore.id);
   });
 });

@@ -181,6 +181,7 @@ export default function App() {
       budgetRub: cert.recommendedAmountRub,
       familyMembers: cert.family.membersCount,
       restrictions: cert.family.restrictions,
+      noStove: Boolean(cert.family.householdConstraints?.includes('no_stove')),
       familyLabel: cert.family.label,
     });
     setActiveTab('calculator');
@@ -250,9 +251,9 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F8F5] text-x5-ink">
+    <div className="flex min-h-screen flex-col bg-[#F6F8F5] text-x5-ink print:bg-white">
       {/* Верхняя строка экосистемы X5 */}
-      <div className="border-b border-x5-border bg-x5-forest text-[11px] text-white/75">
+      <div className="border-b border-x5-border bg-x5-forest text-[11px] text-white/75 print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="font-medium text-white">Экосистема X5</span>
@@ -274,7 +275,7 @@ export default function App() {
       </div>
 
       {/* Чистая корпоративная шапка в стиле x5.ru */}
-      <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <X5LeafMark />
@@ -330,7 +331,7 @@ export default function App() {
 
       {/* Пошаговый обзор */}
       {demoStep !== null && (
-        <div className="x5-botanical-dark border-b border-x5-forest text-white">
+        <div className="x5-botanical-dark border-b border-x5-forest text-white print:hidden">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-medium text-x5-lime">
@@ -366,9 +367,9 @@ export default function App() {
       )}
 
       {/* Основная рабочая область */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 print:max-w-none print:p-0">
         {pushToast && (
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-x5-green/30 bg-x5-mint px-4 py-3 text-xs text-x5-forest">
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-x5-green/30 bg-x5-mint px-4 py-3 text-xs text-x5-forest print:hidden">
             <div className="flex items-center gap-2.5">
               <Bell className="h-4 w-4 shrink-0 text-x5-green" strokeWidth={1.8} />
               <span>{pushToast}</span>
@@ -797,7 +798,7 @@ export default function App() {
       </main>
 
       {/* Лаконичный футер */}
-      <footer className="mt-12 border-t border-x5-border bg-x5-forest text-white">
+      <footer className="mt-12 border-t border-x5-border bg-x5-forest text-white print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <div className="flex items-center gap-2.5 text-xs text-white/75">
             <X5LeafMark />
