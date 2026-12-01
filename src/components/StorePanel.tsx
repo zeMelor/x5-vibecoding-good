@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  FileSpreadsheet,
   KeyRound,
   Loader2,
   Mic,
@@ -10,10 +11,12 @@ import {
   Plus,
   Snowflake,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { FoodBatchItem, LlmConfig, Store } from '../types';
 import { CATEGORY_LABELS, DEMO_INVOICE_PRESETS, formatNum, TAG_LABELS } from '../data/mockData';
 import { getEnvLlmConfig, parseInvoiceSmart, parseInvoiceText } from '../services/aiParser';
+import { parseStoreCsv, SAMPLE_STORE_CSV } from '../services/csvInvoiceParser';
 import { StoreChainMark } from './X5Badges';
 
 interface StorePanelProps {
@@ -59,11 +62,38 @@ export function StorePanel({
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
 
   const [showLlmSettings, setShowLlmSettings] = useState(false);
   const [llmConfig, setLlmConfig] = useState<LlmConfig>(() => getEnvLlmConfig());
 
   const selectedStore = stores.find((s) => s.id === selectedStoreId);
+
+  const handleDownloadSampleCsv = () => {
+    const blob = new Blob(['\uFEFF' + SAMPLE_STORE_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'x5-writeoff-sample.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const text = await file.text();
+    const res = parseStoreCsv(text, selectedStoreId, stores);
+    setPreviewItems(res.items);
+    setParseEngine('local');
+    setParseNotice(
+      res.items.length > 0
+        ? `CSV «${file.name}» разобран локально в браузере: ${res.items.length} поз. (без отправки на сервер)`
+        : `В файле «${file.name}» не найдено позиций — проверьте формат столбцов.`
+    );
+  };
 
   const handleParse = async (overrideText?: string, overrideStoreId?: string) => {
     const textToParse = overrideText ?? invoiceText;
@@ -257,12 +287,12 @@ export function StorePanel({
               <div className="mt-2 text-xs font-medium text-x5-red">{voiceError}</div>
             )}
 
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void handleParse()}
                 disabled={isParsing}
-                className="group flex flex-1 items-center justify-between rounded-full bg-x5-green py-1.5 pl-5 pr-1.5 text-xs font-medium text-white transition-colors hover:bg-x5-green-deep disabled:opacity-60"
+                className="group flex min-w-[200px] flex-1 items-center justify-between rounded-full bg-x5-green py-1.5 pl-5 pr-1.5 text-xs font-medium text-white transition-colors hover:bg-x5-green-deep disabled:opacity-60"
               >
                 <span className="inline-flex items-center gap-2">
                   {isParsing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -289,6 +319,33 @@ export function StorePanel({
                   <Mic className="h-4 w-4" strokeWidth={1.8} />
                 )}
                 <span>{isListening ? 'Стоп' : 'Голос'}</span>
+              </button>
+            </div>
+
+            {/* Локальный импорт выгрузки 1С / SAP в формате CSV */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-x5-border pt-3.5 text-xs">
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,.txt,text/csv"
+                onChange={(e) => void handleCsvFile(e)}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => csvInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-3.5 py-1.5 font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
+              >
+                <Upload className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+                Загрузить CSV (1С / SAP)
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadSampleCsv}
+                className="inline-flex items-center gap-1.5 text-x5-muted transition hover:text-x5-forest"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={1.8} />
+                Скачать пример CSV
               </button>
             </div>
           </div>

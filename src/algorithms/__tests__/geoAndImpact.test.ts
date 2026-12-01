@@ -6,6 +6,8 @@ import {
   calcX5ClubPoints,
   DISPOSAL_COST_PER_KG_RUB,
   GRECHKA_PACK_WEIGHT_KG,
+  PILOT_SCENARIOS,
+  projectPilotScale,
 } from '../impact';
 
 describe('geo (distanceKm & travelMinutes)', () => {
@@ -89,5 +91,36 @@ describe('impact (CO2, пачки гречки, баллы X5 Клуба)', () =
 
   it('использует положительную константу стоимости утилизации ритейла', () => {
     expect(DISPOSAL_COST_PER_KG_RUB).toBe(145);
+  });
+
+  it('projectPilotScale честно масштабирует метрики от 1 волны к пилоту, региону и году сети', () => {
+    const base = {
+      totalRescuedKg: 60,
+      totalCo2SavedKg: 120,
+      totalPersonDays: 68,
+      activeStoresCount: 4,
+    };
+
+    const pilot = projectPilotScale(base, PILOT_SCENARIOS[0]); // 100 * 26 * 1 = 2600
+    const region = projectPilotScale(base, PILOT_SCENARIOS[1]); // 500 * 26 * 3 = 39000
+    const network = projectPilotScale(base, PILOT_SCENARIOS[2]); // 1000 * 26 * 12 = 312000
+
+    expect(pilot.avgKgPerStoreWave).toBe(15);
+    expect(pilot.totalWaves).toBe(2600);
+    expect(pilot.rescuedTons).toBe(39);
+    expect(pilot.co2SavedTons).toBe(78);
+    expect(pilot.disposalSavingsMlnRub).toBe(Number(((39000 * 145) / 1_000_000).toFixed(1)));
+    expect(region.rescuedTons).toBeGreaterThan(pilot.rescuedTons);
+    expect(network.rescuedTons).toBeGreaterThan(region.rescuedTons);
+  });
+
+  it('projectPilotScale безопасно обрабатывает нулевой объём и activeStoresCount = 0', () => {
+    const empty = projectPilotScale(
+      { totalRescuedKg: 0, totalCo2SavedKg: 0, totalPersonDays: 0, activeStoresCount: 0 },
+      PILOT_SCENARIOS[0]
+    );
+    expect(empty.rescuedTons).toBe(0);
+    expect(empty.disposalSavingsMlnRub).toBe(0);
+    expect(empty.personDays).toBe(0);
   });
 });

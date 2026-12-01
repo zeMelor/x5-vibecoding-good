@@ -274,10 +274,10 @@ export default function App() {
         </div>
       </div>
 
-      {/* Чистая корпоративная шапка в стиле x5.ru */}
+      {/* Чистая корпоративная шапка в стиле x5.ru (адаптивная под телефон волонтёра) */}
       <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 md:gap-6">
+          <div className="flex shrink-0 items-center gap-2.5">
             <X5LeafMark />
             <span className="text-[17px] font-semibold tracking-tight text-x5-forest">
               Выручаем<span className="text-x5-green">.AI</span>
@@ -287,7 +287,10 @@ export default function App() {
             </span>
           </div>
 
-          <nav className="flex items-center gap-2 sm:gap-6" aria-label="Разделы сервиса">
+          <nav
+            className="hidden items-center gap-5 md:flex lg:gap-6"
+            aria-label="Разделы сервиса"
+          >
             {[
               { id: 'dispatcher', label: 'Диспетчер' },
               { id: 'store', label: 'Магазин' },
@@ -301,7 +304,7 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as Tab)}
-                  className={`relative py-5 text-sm transition-colors focus:outline-none ${
+                  className={`relative whitespace-nowrap py-5 text-sm transition-colors focus:outline-none ${
                     isActive
                       ? 'font-semibold text-x5-forest'
                       : 'font-normal text-x5-muted hover:text-x5-forest'
@@ -319,7 +322,7 @@ export default function App() {
           <button
             type="button"
             onClick={startGuidedDemo}
-            className="group inline-flex items-center gap-2.5 rounded-full bg-x5-green py-1.5 pl-4 pr-1.5 text-xs font-medium text-white transition-colors duration-200 hover:bg-x5-green-deep"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-x5-green py-1.5 pl-3.5 pr-1.5 text-xs font-medium text-white transition-colors duration-200 hover:bg-x5-green-deep sm:gap-2.5 sm:pl-4"
           >
             <span>Обзор сервиса</span>
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 transition-transform duration-200 group-hover:translate-x-0.5">
@@ -327,6 +330,40 @@ export default function App() {
             </span>
           </button>
         </div>
+
+        {/* Мобильная полоса разделов (< 768px) */}
+        <nav
+          className="no-scrollbar flex items-center justify-between gap-2 overflow-x-auto border-t border-x5-border/70 px-3 sm:justify-start sm:gap-5 sm:px-6 md:hidden"
+          aria-label="Разделы сервиса (мобильная навигация)"
+        >
+          {[
+            { id: 'dispatcher', label: 'Диспетчер', short: 'Диспетчер' },
+            { id: 'store', label: 'Магазин', short: 'Магазин' },
+            { id: 'volunteer', label: 'Волонтёр', short: 'Волонтёр' },
+            { id: 'calculator', label: 'Корзина доброты', short: 'Корзина' },
+            { id: 'analytics', label: 'Фонд и итоги', short: 'Итоги' },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as Tab)}
+                className={`relative shrink-0 whitespace-nowrap py-2.5 text-xs transition-colors focus:outline-none ${
+                  isActive
+                    ? 'font-semibold text-x5-forest'
+                    : 'font-normal text-x5-muted hover:text-x5-forest'
+                }`}
+              >
+                <span className="sm:hidden">{tab.short}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+                {isActive && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-x5-green" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* Пошаговый обзор */}
@@ -438,10 +475,10 @@ export default function App() {
 
             {/* Спокойная единая полоса показателей — без mono-шрифта и лишних скобок */}
             <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-x5-sage sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-              <div className="bg-x5-mint px-6 py-4">
+              <div className="bg-x5-mint px-4 py-4 sm:px-6">
                 <div className="text-xs text-x5-muted">Спасено в этой волне</div>
-                <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-                  <span className="text-[28px] font-medium tracking-tight text-x5-forest">
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                  <span className="whitespace-nowrap text-2xl font-medium tracking-tight text-x5-forest sm:text-[28px]">
                     {formatNum(summary.totalRescuedKg)} кг
                   </span>
                   <span className="text-xs font-medium text-x5-green-deep">
@@ -453,9 +490,9 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="px-6 py-4">
+              <div className="px-4 py-4 sm:px-6">
                 <div className="text-xs text-x5-muted">Получат помощь</div>
-                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-forest">
+                <div className="mt-1 whitespace-nowrap tabular-nums text-2xl font-medium tracking-tight text-x5-forest sm:text-[28px]">
                   {pluralizeFamilies(summary.familiesHelped)}
                 </div>
                 <div className="mt-0.5 text-xs text-x5-muted">
@@ -464,9 +501,9 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="px-6 py-4">
+              <div className="px-4 py-4 sm:px-6">
                 <div className="text-xs text-x5-muted">Экономия в пути</div>
-                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-green-deep">
+                <div className="mt-1 whitespace-nowrap tabular-nums text-2xl font-medium tracking-tight text-x5-green-deep sm:text-[28px]">
                   {summary.totalSavedMinutes} мин
                 </div>
                 <div className="mt-0.5 text-xs text-x5-muted">
@@ -474,9 +511,9 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="px-6 py-4">
+              <div className="px-4 py-4 sm:px-6">
                 <div className="text-xs text-x5-muted">В резерв банка еды «Русь»</div>
-                <div className="mt-1 tabular-nums text-[28px] font-medium tracking-tight text-x5-forest">
+                <div className="mt-1 whitespace-nowrap tabular-nums text-2xl font-medium tracking-tight text-x5-forest sm:text-[28px]">
                   {formatNum(summary.unallocatedKg)} кг
                 </div>
                 <div className="mt-0.5 text-xs text-x5-muted">

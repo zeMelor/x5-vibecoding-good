@@ -10,7 +10,7 @@ export interface ParseInvoiceResult {
 const VALID_CATEGORIES: FoodCategory[] = ['bread', 'produce', 'grocery', 'dairy', 'sweet'];
 const VALID_TAGS: DietaryTag[] = ['sugar', 'lactose', 'gluten', 'nuts'];
 
-function detectCategoryAndTags(name: string): {
+export function detectCategoryAndTags(name: string): {
   category: FoodCategory;
   tags: DietaryTag[];
   defaultWeightKg: number;

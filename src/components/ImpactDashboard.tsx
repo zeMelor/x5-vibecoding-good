@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Download, FileSpreadsheet, Heart } from 'lucide-react';
 import { DigitalCertificateSuggestion, DispatchSummary, FoodCategory } from '../types';
 import {
@@ -9,6 +10,12 @@ import {
   pluralizePoints,
   pluralizeRoutes,
 } from '../data/mockData';
+import {
+  DISPOSAL_COST_PER_KG_RUB,
+  PILOT_SCENARIOS,
+  PilotScaleScenario,
+  projectPilotScale,
+} from '../algorithms/impact';
 import { StoreChainMark } from './X5Badges';
 
 interface ImpactDashboardProps {
@@ -104,6 +111,33 @@ export function ImpactDashboard({
 
   const donatedRub = Math.round(donatedPointsTotal / 10);
 
+  const [scaleId, setScaleId] = useState<PilotScaleScenario['id']>('pilot');
+  const activeStoresCount = useMemo(
+    () => Math.max(1, new Set(summary.routes.map((r) => r.store.id)).size),
+    [summary.routes]
+  );
+  const selectedScenario =
+    PILOT_SCENARIOS.find((s) => s.id === scaleId) ?? PILOT_SCENARIOS[0];
+  const projection = useMemo(
+    () =>
+      projectPilotScale(
+        {
+          totalRescuedKg: summary.totalRescuedKg,
+          totalCo2SavedKg: summary.totalCo2SavedKg,
+          totalPersonDays: summary.totalPersonDays,
+          activeStoresCount,
+        },
+        selectedScenario
+      ),
+    [
+      summary.totalRescuedKg,
+      summary.totalCo2SavedKg,
+      summary.totalPersonDays,
+      activeStoresCount,
+      selectedScenario,
+    ]
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -175,6 +209,78 @@ export function ImpactDashboard({
           <div className="mt-1 text-xs text-x5-forest/80">
             Быстрее на {summary.totalSavedMinutes} мин, короче на {formatNum(summary.savedDistanceKm)} км
           </div>
+        </div>
+      </div>
+
+      {/* Прогноз эффекта при пилоте и масштабировании на сеть X5 */}
+      <div className="rounded-card border border-x5-border bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-x5-forest">
+              Экономика пилота и масштаб сети X5
+            </h2>
+            <p className="mt-0.5 text-xs text-x5-muted">{selectedScenario.description}</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-x5-border bg-x5-sage p-1 sm:rounded-full">
+            {PILOT_SCENARIOS.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => setScaleId(sc.id)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  scaleId === sc.id
+                    ? 'bg-x5-forest text-white'
+                    : 'text-x5-muted hover:text-x5-forest'
+                }`}
+              >
+                <span className="hidden sm:inline">{sc.label}</span>
+                <span className="sm:hidden">{sc.shortLabel}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+            <div className="text-xs text-x5-muted">Спасённые продукты</div>
+            <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
+              {formatNum(projection.rescuedTons)} т
+            </div>
+            <div className="mt-0.5 tabular-nums text-[11px] text-x5-muted">
+              ≈ {projection.grechkaPacks.toLocaleString('ru-RU')} пачек гречки
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+            <div className="text-xs text-x5-muted">Запас питания семьям</div>
+            <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
+              {projection.personDays.toLocaleString('ru-RU')}
+            </div>
+            <div className="mt-0.5 text-[11px] text-x5-muted">человеко-дней поддержки</div>
+          </div>
+
+          <div className="rounded-xl border border-x5-green/25 bg-x5-mint px-4 py-3.5">
+            <div className="text-xs text-x5-green-deep">Экономия ритейла X5</div>
+            <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
+              {formatNum(projection.disposalSavingsMlnRub)} млн ₽
+            </div>
+            <div className="mt-0.5 tabular-nums text-[11px] text-x5-green-deep">
+              по {DISPOSAL_COST_PER_KG_RUB} ₽/кг за утилизацию
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+            <div className="text-xs text-x5-muted">ESG-эффект (CO₂)</div>
+            <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
+              {formatNum(projection.co2SavedTons)} т
+            </div>
+            <div className="mt-0.5 text-[11px] text-x5-muted">предотвращённых выбросов</div>
+          </div>
+        </div>
+
+        <div className="mt-3 text-[11px] tabular-nums text-x5-caption">
+          Честный расчёт от текущей волны: в среднем {formatNum(projection.avgKgPerStoreWave)} кг с
+          одной площадки за вечер × {projection.totalWaves.toLocaleString('ru-RU')} смен.
         </div>
       </div>
 
