@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  Bell,
-  ChevronRight,
-  Flame,
-  RotateCcw,
-  SlidersHorizontal,
-  Snowflake,
-  X,
-} from 'lucide-react';
+  IconArrowRight,
+  IconBell,
+  IconChevronRight,
+  IconClose,
+  IconCold,
+  IconPulse,
+  IconReset,
+  IconSliders,
+} from './components/X5Icons';
 import {
   DEFAULT_DISPATCH_WEIGHTS,
   DEMO_INVOICE_PRESETS,
@@ -107,6 +107,7 @@ export default function App() {
   const [demoStep, setDemoStep] = useState<number | null>(initialUrl.runDemo ? 0 : null);
   const [pushToast, setPushToast] = useState<string | null>(null);
   const [calculatorPrefill, setCalculatorPrefill] = useState<CalculatorPrefill | null>(null);
+  const [legalModal, setLegalModal] = useState<'privacy' | 'rules' | null>(null);
 
   // Синхронизируем активную вкладку в URL (?tab=...) для прямых ссылок из Хабра и README
   useEffect(() => {
@@ -155,7 +156,7 @@ export default function App() {
     if (urgent) {
       const store = INITIAL_STORES.find((s) => s.id === urgent.storeId);
       setPushToast(
-        `Срочная партия в ${store?.name ?? 'магазине'}: «${urgent.name}», срок до ${formatNum(urgent.ttlHours)} ч — уведомление отправлено ближайшему волонтёру.`
+        `Срочная партия в ${store?.name ?? 'магазине'}: «${urgent.name}», срок до ${formatNum(urgent.ttlHours)} ч. Уведомление отправлено ближайшему волонтёру.`
       );
     }
   };
@@ -274,8 +275,8 @@ export default function App() {
         </div>
       </div>
 
-      {/* Чистая корпоративная шапка в стиле x5.ru (адаптивная под телефон волонтёра) */}
-      <header className="sticky top-0 z-50 border-b border-x5-border bg-white/95 backdrop-blur-md print:hidden">
+      {/* Чистая плотная шапка в стиле X5 (без жидкого стекла и бегущих стрелок) */}
+      <header className="sticky top-0 z-50 border-b border-x5-border bg-white print:hidden">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-16 md:gap-6">
           <div className="flex shrink-0 items-center gap-2.5">
             <X5LeafMark />
@@ -322,12 +323,10 @@ export default function App() {
           <button
             type="button"
             onClick={startGuidedDemo}
-            className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-x5-green py-1.5 pl-3.5 pr-1.5 text-xs font-medium text-white transition-colors duration-200 hover:bg-x5-green-deep sm:gap-2.5 sm:pl-4"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-x5-green px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-x5-green-deep"
           >
             <span>Обзор сервиса</span>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 transition-transform duration-200 group-hover:translate-x-0.5">
-              <ArrowRight className="h-3.5 w-3.5 text-white" strokeWidth={2} />
-            </span>
+            <IconArrowRight className="h-3.5 w-3.5 text-white" />
           </button>
         </div>
 
@@ -383,20 +382,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={advanceDemo}
-                className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-4 pr-2 text-xs font-medium text-x5-forest transition hover:bg-x5-mint"
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 text-xs font-medium text-x5-forest transition hover:bg-x5-mint"
               >
                 <span>{DEMO_STEPS[demoStep].cta}</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-x5-green text-white">
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-                </span>
+                <IconArrowRight className="h-3.5 w-3.5 text-x5-green" />
               </button>
               <button
                 type="button"
                 onClick={() => setDemoStep(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
                 title="Закрыть обзор"
               >
-                <X className="h-4 w-4" strokeWidth={1.8} />
+                <IconClose className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -406,18 +403,18 @@ export default function App() {
       {/* Основная рабочая область */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 print:max-w-none print:p-0">
         {pushToast && (
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-x5-green/30 bg-x5-mint px-4 py-3 text-xs text-x5-forest print:hidden">
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-x5-green/35 bg-white px-4 py-3 text-xs text-x5-forest print:hidden">
             <div className="flex items-center gap-2.5">
-              <Bell className="h-4 w-4 shrink-0 text-x5-green" strokeWidth={1.8} />
+              <IconBell className="h-4 w-4 shrink-0 text-x5-green" />
               <span>{pushToast}</span>
             </div>
             <button
               type="button"
               onClick={() => setPushToast(null)}
-              className="rounded-md p-1 text-x5-muted transition hover:bg-white hover:text-x5-forest"
+              className="rounded-md p-1 text-x5-muted transition hover:bg-x5-sage hover:text-x5-forest"
               aria-label="Закрыть уведомление"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <IconClose className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
@@ -431,7 +428,7 @@ export default function App() {
                   Распределение продуктов и маршруты
                 </h1>
                 <p className="mt-1 text-sm text-x5-muted">
-                  Центральный округ Москвы — текущая вечерняя волна
+                  Центральный округ Москвы, текущая вечерняя волна
                 </p>
               </div>
 
@@ -439,53 +436,53 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleRushHour}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
                     rushHourActive
                       ? 'bg-x5-forest text-x5-lime'
                       : 'border border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
                   }`}
                 >
-                  <Flame className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <IconPulse className="h-3.5 w-3.5" />
                   {rushHourActive ? 'Вечерний пик включён' : 'Смоделировать вечерний пик'}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setShowSliders((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
                     showSliders
-                      ? 'border-x5-green bg-x5-mint text-x5-forest'
+                      ? 'border-x5-forest bg-[#EEF5EC] text-x5-forest'
                       : 'border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
                   }`}
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <IconSliders className="h-3.5 w-3.5" />
                   Приоритеты
                 </button>
 
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-x5-border bg-white text-x5-muted transition hover:border-x5-forest hover:text-x5-forest"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-x5-border bg-white text-x5-muted transition hover:border-x5-forest hover:text-x5-forest"
                   title="Сбросить к исходным данным"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <IconReset className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* Спокойная единая полоса показателей — без mono-шрифта и лишних скобок */}
-            <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-x5-sage sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-              <div className="bg-x5-mint px-4 py-4 sm:px-6">
-                <div className="text-xs text-x5-muted">Спасено в этой волне</div>
+            {/* Контрастная единая полоса показателей */}
+            <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="bg-x5-forest px-4 py-4 text-white sm:px-6">
+                <div className="text-xs text-white/70">Спасено в этой волне</div>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-                  <span className="whitespace-nowrap text-2xl font-medium tracking-tight text-x5-forest sm:text-[28px]">
+                  <span className="whitespace-nowrap text-2xl font-medium tracking-tight text-white sm:text-[28px]">
                     {formatNum(summary.totalRescuedKg)} кг
                   </span>
-                  <span className="text-xs font-medium text-x5-green-deep">
+                  <span className="text-xs font-medium text-x5-lime">
                     {summary.rescueRatePercent}%
                   </span>
                 </div>
-                <div className="mt-0.5 text-xs text-x5-muted">
+                <div className="mt-0.5 text-xs text-white/70">
                   Примерно {summary.totalGrechkaPacks} пачек гречки
                 </div>
               </div>
@@ -654,19 +651,16 @@ export default function App() {
                         onClick={() =>
                           setSelectedRouteId((prev) => (prev === route.id ? null : route.id))
                         }
-                        className={`relative flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors ${
+                        className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors ${
                           isPinnedOnMap
-                            ? 'bg-[#F3FAF0]'
+                            ? 'bg-[#EEF5EC] ring-1 ring-inset ring-x5-green/35'
                             : isActive
-                              ? 'bg-[#FAFBF9]'
+                              ? 'bg-[#F6F9F5]'
                               : 'bg-white hover:bg-[#FAFBF9]'
                         }`}
                       >
-                        {isActive && (
-                          <span className="absolute inset-y-0 left-0 w-[3px] bg-x5-green" />
-                        )}
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
                             isActive
                               ? 'bg-x5-forest text-x5-lime'
                               : 'bg-[#EFF3EE] text-x5-forest'
@@ -690,7 +684,7 @@ export default function App() {
                                 className="inline-flex items-center gap-1 text-xs text-x5-lilac"
                                 title="С термокоробом"
                               >
-                                <Snowflake className="h-3 w-3" strokeWidth={1.8} />
+                                <IconCold className="h-3 w-3" />
                                 термокороб
                               </span>
                             )}
@@ -717,9 +711,8 @@ export default function App() {
                               срок до {formatNum(route.minTtlHours)} ч
                             </div>
                           </div>
-                          <ChevronRight
+                          <IconChevronRight
                             className={`h-4 w-4 ${isActive ? 'text-x5-forest' : 'text-x5-caption'}`}
-                            strokeWidth={1.8}
                           />
                         </div>
                       </button>
@@ -731,7 +724,7 @@ export default function App() {
                   <div className="flex-1 overflow-y-auto px-5 py-4">
                     <div className="mb-3 flex items-baseline justify-between gap-2 text-xs">
                       <span className="font-medium text-x5-ink">
-                        Адреса в рейсе — {inspectedRoute.volunteer.name} (
+                        Адреса в рейсе: {inspectedRoute.volunteer.name} (
                         {TRANSPORT_LABELS[inspectedRoute.volunteer.transport].toLowerCase()})
                       </span>
                       <span className="shrink-0 tabular-nums font-medium text-x5-green-deep">
@@ -834,17 +827,116 @@ export default function App() {
         )}
       </main>
 
-      {/* Лаконичный футер */}
+      {/* Лаконичный футер с политикой данных и регламентом X5 */}
       <footer className="mt-12 border-t border-x5-border bg-x5-forest text-white print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
-          <div className="flex items-center gap-2.5 text-xs text-white/75">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-white/75">
             <X5LeafMark />
             <span className="font-medium text-white">Выручаем.AI</span>
-            <span>— координация фудшеринга X5, «X5 Клуба» и фонда «Выручаем»</span>
+            <span className="text-white/30">·</span>
+            <span>Координация фудшеринга X5, «X5 Клуба» и фонда «Выручаем»</span>
           </div>
-          <div className="text-xs text-x5-lime">Вайбкодинг добрых дел · 2026</div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="text-white/75 underline decoration-white/30 underline-offset-4 transition hover:text-white"
+            >
+              Политика данных (без ПДн)
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal('rules')}
+              className="text-white/75 underline decoration-white/30 underline-offset-4 transition hover:text-white"
+            >
+              Регламент и условия
+            </button>
+            <span className="text-x5-lime">Вайбкодинг добрых дел · 2026</span>
+          </div>
         </div>
       </footer>
+
+      {/* Модальное окно политики данных и регламента фудшеринга X5 */}
+      {legalModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-x5-forest/50 p-4 print:hidden"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLegalModal(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-card border border-x5-border bg-white p-6 text-sm text-x5-ink shadow-x5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-x5-border pb-3">
+              <div>
+                <div className="text-xs font-medium text-x5-green-deep">Выручаем.AI · X5</div>
+                <h2 className="mt-0.5 text-base font-semibold text-x5-forest">
+                  {legalModal === 'privacy'
+                    ? 'Политика обработки данных (без ПДн)'
+                    : 'Регламент фудшеринга и условия пилота'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                className="rounded-lg p-1.5 text-x5-muted transition hover:bg-x5-sage hover:text-x5-forest"
+                aria-label="Закрыть окно"
+              >
+                <IconClose className="h-4 w-4" />
+              </button>
+            </div>
+
+            {legalModal === 'privacy' ? (
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-x5-muted">
+                <p>
+                  <strong className="text-x5-forest">Локальная обработка в браузере.</strong> Все
+                  накладные, выгрузки CSV (1С / SAP), расчёты корзин и отчёты обрабатываются на
+                  устройстве пользователя без передачи на сторонние серверы.
+                </p>
+                <p>
+                  <strong className="text-x5-forest">Обезличивание получателей.</strong> Профили
+                  подопечных фонда хранят только район, состав семьи, пищевые аллергии и бытовые
+                  ограничения. ФИО, телефоны и номера квартир в прототипе не используются.
+                </p>
+                <p>
+                  <strong className="text-x5-forest">Внешние запросы.</strong> При отображении
+                  улиц выполняется обезличенный запрос координат в публичный OSRM. Подключение LLM
+                  API остаётся строго опциональным по ключу пользователя.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-x5-muted">
+                <p>
+                  <strong className="text-x5-forest">Контроль пищевой безопасности X5.</strong>{' '}
+                  Система детерминированно блокирует просрочку (срок ≤ 0 ч), сырое мясо и рыбу,
+                  алкоголь, повреждённую упаковку и молочную продукцию из розницы без термозоны.
+                </p>
+                <p>
+                  <strong className="text-x5-forest">Холодовая цепь и акты.</strong> Молочные
+                  позиции из дарксторов и «Перекрёстка» назначаются только волонтёрам с
+                  термокоробом и фиксируются в Акте приёма-передачи (АПП).
+                </p>
+                <p>
+                  <strong className="text-x5-forest">Статус прототипа.</strong> Веб-сервис
+                  подготовлен для конкурса X5 Tech × «X5 Клуб» × фонд «Выручаем» и распространяется
+                  под открытой лицензией MIT.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end border-t border-x5-border pt-3">
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                className="rounded-lg bg-x5-forest px-4 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+              >
+                Понятно
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

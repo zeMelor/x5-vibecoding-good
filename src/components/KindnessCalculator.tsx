@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, HeartHandshake, Printer } from 'lucide-react';
+import { IconCheck, IconCopy, IconHeart, IconPrint } from './X5Icons';
 import { DietaryTag } from '../types';
 import {
   buildKindnessBasket,
@@ -127,25 +127,25 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
             <button
               type="button"
               onClick={handlePrintA4}
-              className="inline-flex items-center gap-2 rounded-full bg-x5-forest px-4 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+              className="inline-flex items-center gap-2 rounded-lg bg-x5-forest px-3.5 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
             >
-              <Printer className="h-3.5 w-3.5 text-x5-lime" strokeWidth={1.8} />
+              <IconPrint className="h-3.5 w-3.5 text-x5-lime" />
               Печать листа A4
             </button>
 
             <button
               type="button"
               onClick={() => void handleCopyShoppingList()}
-              className="inline-flex items-center gap-2 rounded-full border border-x5-border bg-white px-4 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
+              className="inline-flex items-center gap-2 rounded-lg border border-x5-border bg-white px-3.5 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-x5-green" strokeWidth={2} />
+                  <IconCheck className="h-3.5 w-3.5 text-x5-green" />
                   Список скопирован
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+                  <IconCopy className="h-3.5 w-3.5 text-x5-green" />
                   Скопировать список для магазина
                 </>
               )}
@@ -171,10 +171,10 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className={`rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
                     isSelected
-                      ? 'border-x5-green bg-x5-mint shadow-sm'
-                      : 'border-x5-border bg-[#FAFBF9] hover:border-x5-forest/40 hover:bg-white'
+                      ? 'border-x5-forest bg-[#F2F7F0]'
+                      : 'border-x5-border bg-white hover:border-x5-forest/50'
                   }`}
                 >
                   <div className="flex items-baseline justify-between gap-1.5">
@@ -190,19 +190,19 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
           </div>
         </div>
 
-        {/* Единая полоса итогов набора */}
-        <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-x5-sage lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-          <div className="bg-x5-mint px-6 py-5">
-            <div className="text-xs text-x5-muted">Стоимость набора</div>
-            <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest">
+        {/* Единая контрастная полоса итогов набора */}
+        <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="bg-x5-forest px-5 py-5 text-white sm:px-6">
+            <div className="text-xs text-white/70">Стоимость набора</div>
+            <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-white">
               {basket.totalRub.toLocaleString('ru-RU')} ₽
             </div>
-            <div className="mt-1 text-xs text-x5-green-deep">
+            <div className="mt-1 text-xs text-x5-lime">
               Остаток бюджета {basket.remainingBudgetRub.toLocaleString('ru-RU')} ₽
             </div>
           </div>
 
-          <div className="px-6 py-5">
+          <div className="px-5 py-5 sm:px-6">
             <div className="text-xs text-x5-muted">Запас питания</div>
             <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest">
               {pluralize(basket.personDays, 'человеко-день', 'человеко-дня', 'человеко-дней')}
@@ -212,7 +212,7 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
             </div>
           </div>
 
-          <div className="px-6 py-5">
+          <div className="px-5 py-5 sm:px-6">
             <div className="text-xs text-x5-muted">Общий вес и калории</div>
             <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest">
               {formatNum(basket.totalWeightKg)} кг
@@ -223,12 +223,12 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
             </div>
           </div>
 
-          <div className="bg-x5-pistachio px-6 py-5">
-            <div className="text-xs text-x5-forest/75">Оплата баллами X5 Клуба</div>
-            <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest">
+          <div className="px-5 py-5 sm:px-6">
+            <div className="text-xs text-x5-muted">Оплата баллами X5 Клуба</div>
+            <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-green-deep">
               {basket.x5ClubPointsCost.toLocaleString('ru-RU')} б.
             </div>
-            <div className="mt-1 text-xs text-x5-forest/80">
+            <div className="mt-1 text-xs text-x5-muted">
               Курс 10 баллов = 1 ₽ в фонде «Выручаем»
             </div>
           </div>
@@ -266,7 +266,7 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
                         setActivePresetId(null);
                         setBudgetRub(amount);
                       }}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                         budgetRub === amount
                           ? 'bg-x5-forest text-white'
                           : 'border border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
@@ -387,10 +387,7 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
               </div>
 
               <div className="mt-4 flex items-start gap-2 border-t border-x5-border pt-3 text-xs text-x5-muted">
-                <HeartHandshake
-                  className="mt-0.5 h-4 w-4 shrink-0 text-x5-green"
-                  strokeWidth={1.8}
-                />
+                <IconHeart className="mt-0.5 h-4 w-4 shrink-0 text-x5-green" />
                 <span>
                   Продукты длительного хранения можно оставить в коробе «Корзины доброты» в любом из
                   4 000+ магазинов «Пятёрочка» и «Перекрёсток».
@@ -428,7 +425,7 @@ export function KindnessCalculator({ prefill }: { prefill?: CalculatorPrefill | 
                   <div className="min-w-0 flex-1">
                     <div className="font-medium text-x5-forest">{line.product.name}</div>
                     <div className="mt-0.5 tabular-nums text-xs text-x5-muted">
-                      {line.product.group} — {formatNum(line.subtotalKg)} кг,{' '}
+                      {line.product.group} · {formatNum(line.subtotalKg)} кг ·{' '}
                       {line.subtotalKcal.toLocaleString('ru-RU')} ккал
                     </div>
                   </div>

@@ -242,7 +242,7 @@ export async function parseInvoiceSmart(
     return {
       items: parseInvoiceText(text, storeId, store),
       engine: 'local',
-      notice: `LLM API недоступен (${reason}) — мгновенный локальный fallback`,
+      notice: `LLM API недоступен (${reason}), включён локальный fallback`,
     };
   }
 }

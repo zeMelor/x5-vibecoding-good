@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Route, Sparkles, MessageSquare, Compass } from 'lucide-react';
+import { IconLine, IconRoute } from './X5Icons';
 import { FamilyProfile, FoodBatchItem, Store, Volunteer, VolunteerRoute } from '../types';
 import { formatNum } from '../data/mockData';
 import { fetchRoadGeometry } from '../services/osrm';
@@ -47,6 +47,7 @@ export function MapView({
   const layerGroup = useRef<L.LayerGroup | null>(null);
   const [useRoadGeometry, setUseRoadGeometry] = useState(true);
   const [roadPaths, setRoadPaths] = useState<Record<string, [number, number][]>>({});
+  const [isLoadingRoads, setIsLoadingRoads] = useState(false);
 
   useEffect(() => {
     if (!mapRef.current || leafletMap.current) return;
@@ -76,8 +77,12 @@ export function MapView({
   }, []);
 
   useEffect(() => {
-    if (!useRoadGeometry) return;
+    if (!useRoadGeometry) {
+      setIsLoadingRoads(false);
+      return;
+    }
     let cancelled = false;
+    setIsLoadingRoads(true);
 
     const loadAll = async () => {
       const entries = await Promise.all(
@@ -100,6 +105,7 @@ export function MapView({
           }
           return next;
         });
+        setIsLoadingRoads(false);
       }
     };
 
@@ -137,8 +143,8 @@ export function MapView({
       polyline.on('click', () => onSelectRoute(route.id));
       polyline.bindTooltip(
         routeMode === 'naive'
-          ? `<div style="font-size:12px"><b>Без оптимизации — ${route.volunteer.name}</b><br/><span style="color:#616860">${formatNum(route.naiveDistanceKm)} км, ${route.naiveDurationMinutes} мин</span></div>`
-          : `<div style="font-size:12px"><b>${route.volunteer.name}</b> — ${route.store.name}<br/><span style="color:#3A8918">${formatNum(route.totalWeightKg)} кг, ${formatNum(route.totalDistanceKm)} км, ${route.totalDurationMinutes} мин (быстрее на ${route.savedMinutes} мин)</span></div>`,
+          ? `<div style="font-size:12px"><b>Ручной разбор · ${route.volunteer.name}</b><br/><span style="color:#616860">${formatNum(route.naiveDistanceKm)} км, ${route.naiveDurationMinutes} мин</span></div>`
+          : `<div style="font-size:12px"><b>${route.volunteer.name}</b> · ${route.store.name}<br/><span style="color:#3A8918">${formatNum(route.totalWeightKg)} кг, ${formatNum(route.totalDistanceKm)} км, ${route.totalDurationMinutes} мин (быстрее на ${route.savedMinutes} мин)</span></div>`,
         { sticky: true }
       );
       polyline.addTo(group);
@@ -254,57 +260,67 @@ export function MapView({
 
   return (
     <div className="isolate relative z-0 flex h-full w-full flex-col overflow-hidden rounded-card border border-x5-border bg-white">
-      {/* Встроенная верхняя панель управления картой в стиле X5 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-x5-border bg-x5-sage px-4 py-2.5">
-        <div className="inline-flex items-center rounded-full border border-x5-border bg-white p-0.5">
+      {/* Встроенная верхняя панель управления картой */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-x5-border bg-[#F4F6F3] px-3.5 py-2.5">
+        <div className="inline-flex items-center rounded-lg border border-x5-border bg-white p-0.5">
           <button
             type="button"
             onClick={() => onChangeRouteMode('ai')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               routeMode === 'ai'
-                ? 'bg-x5-green text-white'
-                : 'text-x5-charcoal hover:text-x5-green-deep'
+                ? 'bg-x5-forest text-white'
+                : 'text-x5-charcoal hover:text-x5-forest'
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
             Оптимальные маршруты
           </button>
           <button
             type="button"
             onClick={() => onChangeRouteMode('naive')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               routeMode === 'naive'
                 ? 'bg-x5-red text-white'
                 : 'text-x5-charcoal hover:text-x5-red'
             }`}
           >
-            <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.8} />
             Как было (ручной разбор)
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setUseRoadGeometry((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 ${
-            useRoadGeometry
-              ? 'border-x5-green bg-x5-mint text-x5-forest'
-              : 'border-x5-border bg-white text-x5-muted hover:text-x5-ink'
-          }`}
-          title="Переключить отображение по дорогам или по прямой"
-        >
-          {useRoadGeometry ? (
-            <>
-              <Route className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
-              По улицам
-            </>
-          ) : (
-            <>
-              <Compass className="h-3.5 w-3.5" strokeWidth={1.8} />
-              По прямой
-            </>
+        <div className="flex items-center gap-2">
+          {isLoadingRoads && useRoadGeometry && (
+            <div
+              className="hidden items-center gap-1.5 rounded-md border border-x5-border bg-white px-2.5 py-1 text-[11px] text-x5-muted sm:inline-flex"
+              aria-live="polite"
+            >
+              <span className="h-2 w-12 animate-pulse rounded bg-x5-border" />
+              <span>улицы...</span>
+            </div>
           )}
-        </button>
+
+          <button
+            type="button"
+            onClick={() => setUseRoadGeometry((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              useRoadGeometry
+                ? 'border-x5-forest/30 bg-white text-x5-forest'
+                : 'border-x5-border bg-white text-x5-muted hover:text-x5-ink'
+            }`}
+            title="Переключить отображение по дорогам или по прямой"
+          >
+            {useRoadGeometry ? (
+              <>
+                <IconRoute className="h-3.5 w-3.5 text-x5-green" />
+                По улицам
+              </>
+            ) : (
+              <>
+                <IconLine className="h-3.5 w-3.5" />
+                По прямой
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Канвас карты Leaflet */}

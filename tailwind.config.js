@@ -30,11 +30,11 @@ export default {
         },
       },
       borderRadius: {
-        card: '16px',
-        section: '20px',
+        card: '10px',
+        section: '14px',
       },
       boxShadow: {
-        x5: '0 12px 32px rgba(4, 46, 9, 0.05)',
+        x5: '0 4px 14px rgba(4, 46, 9, 0.06)',
       },
     },
   },

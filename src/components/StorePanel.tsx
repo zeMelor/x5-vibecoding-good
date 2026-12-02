@@ -1,18 +1,17 @@
 import { ChangeEvent, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  FileSpreadsheet,
-  KeyRound,
-  Loader2,
-  Mic,
-  MicOff,
-  Plus,
-  Snowflake,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+  IconAlert,
+  IconCheck,
+  IconCold,
+  IconKey,
+  IconMic,
+  IconMicOff,
+  IconPlus,
+  IconSpinner,
+  IconTable,
+  IconTrash,
+  IconUpload,
+} from './X5Icons';
 import { FoodBatchItem, LlmConfig, Store } from '../types';
 import { CATEGORY_LABELS, DEMO_INVOICE_PRESETS, formatNum, TAG_LABELS } from '../data/mockData';
 import { getEnvLlmConfig, parseInvoiceSmart, parseInvoiceText } from '../services/aiParser';
@@ -91,7 +90,7 @@ export function StorePanel({
     setParseNotice(
       res.items.length > 0
         ? `CSV «${file.name}» разобран локально в браузере: ${res.items.length} поз. (без отправки на сервер)`
-        : `В файле «${file.name}» не найдено позиций — проверьте формат столбцов.`
+        : `В файле «${file.name}» не найдено позиций. Проверьте формат столбцов.`
     );
   };
 
@@ -151,7 +150,7 @@ export function StorePanel({
       }
     };
     rec.onerror = () => {
-      setVoiceError('Не удалось распознать речь — проверьте доступ к микрофону.');
+      setVoiceError('Не удалось распознать речь. Проверьте доступ к микрофону.');
       setIsListening(false);
     };
     rec.onend = () => {
@@ -174,7 +173,7 @@ export function StorePanel({
           Приёмка остатков в магазине
         </h1>
         <p className="mt-1 text-sm text-x5-muted">
-          Вставьте текст накладной или продиктуйте позиции — система проверит сроки и регламент X5
+          Вставьте текст накладной, продиктуйте позиции или загрузите CSV. Система проверит сроки и регламент X5.
         </p>
       </div>
 
@@ -188,7 +187,7 @@ export function StorePanel({
                 onClick={() => setShowLlmSettings((v) => !v)}
                 className="inline-flex items-center gap-1.5 text-xs text-x5-muted transition hover:text-x5-forest"
               >
-                <KeyRound className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <IconKey className="h-3.5 w-3.5" />
                 {llmConfig.apiKey ? 'Внешняя LLM' : 'Настройки разбора'}
               </button>
             </div>
@@ -235,7 +234,7 @@ export function StorePanel({
                 >
                   {selectedStore.hasColdChain ? (
                     <>
-                      <Snowflake className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <IconCold className="h-3.5 w-3.5" />
                       Есть термозона
                     </>
                   ) : (
@@ -292,21 +291,16 @@ export function StorePanel({
                 type="button"
                 onClick={() => void handleParse()}
                 disabled={isParsing}
-                className="group flex min-w-[200px] flex-1 items-center justify-between rounded-full bg-x5-green py-1.5 pl-5 pr-1.5 text-xs font-medium text-white transition-colors hover:bg-x5-green-deep disabled:opacity-60"
+                className="inline-flex min-w-[200px] flex-1 items-center justify-center gap-2 rounded-lg bg-x5-forest px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-x5-green-deep disabled:opacity-60"
               >
-                <span className="inline-flex items-center gap-2">
-                  {isParsing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {isParsing ? 'Проверяем позиции...' : 'Проверить по регламенту X5'}
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-                </span>
+                {isParsing && <IconSpinner className="h-3.5 w-3.5" />}
+                <span>{isParsing ? 'Проверяем позиции...' : 'Проверить по регламенту X5'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={toggleVoiceInput}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-xs font-medium transition ${
                   isListening
                     ? 'animate-pulse border-x5-red bg-x5-red/10 text-x5-red'
                     : 'border-x5-border bg-white text-x5-charcoal hover:border-x5-forest'
@@ -314,9 +308,9 @@ export function StorePanel({
                 title="Надиктовать накладную голосом"
               >
                 {isListening ? (
-                  <MicOff className="h-4 w-4" strokeWidth={1.8} />
+                  <IconMicOff className="h-4 w-4" />
                 ) : (
-                  <Mic className="h-4 w-4" strokeWidth={1.8} />
+                  <IconMic className="h-4 w-4" />
                 )}
                 <span>{isListening ? 'Стоп' : 'Голос'}</span>
               </button>
@@ -334,9 +328,9 @@ export function StorePanel({
               <button
                 type="button"
                 onClick={() => csvInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-3.5 py-1.5 font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-x5-border bg-white px-3 py-1.5 font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
               >
-                <Upload className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+                <IconUpload className="h-3.5 w-3.5 text-x5-green" />
                 Загрузить CSV (1С / SAP)
               </button>
               <button
@@ -344,15 +338,36 @@ export function StorePanel({
                 onClick={handleDownloadSampleCsv}
                 className="inline-flex items-center gap-1.5 text-x5-muted transition hover:text-x5-forest"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <IconTable className="h-3.5 w-3.5" />
                 Скачать пример CSV
               </button>
             </div>
           </div>
 
-          {previewItems.length > 0 && (
+          {isParsing && (
+            <div
+              className="overflow-hidden rounded-card border border-x5-border bg-white p-5"
+              aria-busy="true"
+              aria-label="Разбор позиций накладной"
+            >
+              <div className="h-3.5 w-40 animate-pulse rounded bg-x5-border" />
+              <div className="mt-4 space-y-3">
+                {[0, 1, 2].map((row) => (
+                  <div key={row} className="space-y-1.5 border-t border-x5-border pt-3 first:border-0 first:pt-0">
+                    <div className="flex justify-between gap-4">
+                      <div className="h-3 w-48 animate-pulse rounded bg-x5-border" />
+                      <div className="h-3 w-14 animate-pulse rounded bg-x5-border" />
+                    </div>
+                    <div className="h-2.5 w-32 animate-pulse rounded bg-[#EDF1EC]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isParsing && previewItems.length > 0 && (
             <div className="overflow-hidden rounded-card border border-x5-green/50 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-x5-border bg-x5-mint px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-x5-border bg-[#F4F6F3] px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold text-x5-forest">
                     Результат проверки ({previewItems.length})
@@ -364,15 +379,15 @@ export function StorePanel({
                 <button
                   type="button"
                   onClick={handleCommit}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-x5-forest px-4 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-x5-green px-3.5 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
                 >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                  <IconPlus className="h-3.5 w-3.5" />
                   Добавить в систему
                 </button>
               </div>
 
               {parseNotice && (
-                <div className="border-b border-x5-border bg-x5-sage px-5 py-2 text-xs text-x5-muted">
+                <div className="border-b border-x5-border bg-white px-5 py-2 text-xs text-x5-muted">
                   {parseNotice}
                 </div>
               )}
@@ -387,7 +402,7 @@ export function StorePanel({
                   >
                     <div className="flex items-baseline justify-between gap-2 tabular-nums">
                       <span className="font-semibold text-x5-forest">
-                        {item.name} — {item.quantity} {item.unit} (
+                        {item.name} · {item.quantity} {item.unit} (
                         {formatNum(item.quantity * item.weightKgPerUnit)} кг)
                       </span>
                       <span className="shrink-0 text-x5-muted">
@@ -396,13 +411,13 @@ export function StorePanel({
                     </div>
                     {item.rejectedReason ? (
                       <div className="mt-1.5 flex items-start gap-1.5 font-medium text-x5-red">
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                        <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{item.rejectedReason}</span>
                       </div>
                     ) : (
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-x5-green-deep">
                         <span className="inline-flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                          <IconCheck className="h-3.5 w-3.5" />
                           Допущено, {CATEGORY_LABELS[item.category].toLowerCase()}
                         </span>
                         {item.tags.length > 0 && (
@@ -450,7 +465,7 @@ export function StorePanel({
                       <span>
                         {item.quantity} {item.unit} ({formatNum(item.quantity * item.weightKgPerUnit)} кг)
                       </span>
-                      <span>—</span>
+                      <span>·</span>
                       <span>{CATEGORY_LABELS[item.category]}</span>
                       {item.tags.length > 0 && (
                         <span className="text-x5-lilac">
@@ -479,7 +494,7 @@ export function StorePanel({
                       className="rounded-lg p-1.5 text-x5-caption transition hover:bg-x5-red/10 hover:text-x5-red"
                       title="Удалить позицию"
                     >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+                      <IconTrash className="h-4 w-4" />
                     </button>
                   </div>
                 </div>

@@ -75,7 +75,7 @@ export function buildKindnessShoppingText(
   const header = `Корзина доброты (${details.join(', ')}):`;
   const itemsText = basket.lines.map(
     (l) =>
-      `— ${l.product.name}: ${l.quantity} ${l.product.unitLabel} (${l.subtotalRub.toLocaleString('ru-RU')} ₽)`
+      `- ${l.product.name}: ${l.quantity} ${l.product.unitLabel} (${l.subtotalRub.toLocaleString('ru-RU')} ₽)`
   );
   const footer = `Итого: ${basket.totalRub.toLocaleString('ru-RU')} ₽ · ${formatNum(basket.totalWeightKg)} кг · ${pluralize(basket.personDays, 'человеко-день', 'человеко-дня', 'человеко-дней')} питания · ${basket.proteinPerPersonDayG} г белка/день.`;
   return [header, ...itemsText, footer].join('\n');
@@ -195,7 +195,7 @@ export function buildRouteA4Model(route: VolunteerRoute, date: Date = new Date()
         weightLabel: `${formatNum(b.totalWeightKg)} кг`,
         dietAndHousehold: noteParts.length > 0 ? noteParts.join(' · ') : 'Стандартный набор',
         itemsSummary: b.items.map(
-          (a) => `${a.item.name} — ${formatUnitRu(a.allocatedUnits, a.item.unit)}`
+          (a) => `${a.item.name}: ${formatUnitRu(a.allocatedUnits, a.item.unit)}`
         ),
         recipeTitle: b.clearRecipe.title,
         recipeSteps: b.clearRecipe.steps,

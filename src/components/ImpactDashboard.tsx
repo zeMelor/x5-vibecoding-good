@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Download, FileSpreadsheet, Heart } from 'lucide-react';
+import { IconArrowRight, IconCheck, IconDownload, IconHeart, IconTable } from './X5Icons';
 import { DigitalCertificateSuggestion, DispatchSummary, FoodCategory } from '../types';
 import {
   CATEGORY_LABELS,
@@ -154,35 +154,35 @@ export function ImpactDashboard({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-4 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-x5-border bg-white px-3.5 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+            <IconTable className="h-3.5 w-3.5 text-x5-green" />
             Скачать Excel (CSV)
           </button>
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-4 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-x5-border bg-white px-3.5 py-2 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
           >
-            <Download className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+            <IconDownload className="h-3.5 w-3.5 text-x5-green" />
             JSON
           </button>
         </div>
       </div>
 
-      {/* Единая полоса итогов */}
-      <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-x5-sage lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        <div className="bg-x5-mint px-6 py-5">
-          <div className="text-xs text-x5-muted">Спасено продуктов</div>
-          <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest sm:text-[34px]">
+      {/* Единая контрастная полоса итогов */}
+      <div className="grid grid-cols-2 divide-y divide-x5-border overflow-hidden rounded-card border border-x5-border bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="bg-x5-forest px-5 py-5 text-white sm:px-6">
+          <div className="text-xs text-white/70">Спасено продуктов</div>
+          <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-white sm:text-[34px]">
             {formatNum(summary.totalRescuedKg)} кг
           </div>
-          <div className="mt-1 text-xs text-x5-green-deep">
+          <div className="mt-1 text-xs text-x5-lime">
             {summary.rescueRatePercent}% волны, примерно {summary.totalGrechkaPacks} пачек гречки
           </div>
         </div>
 
-        <div className="px-6 py-5">
+        <div className="px-5 py-5 sm:px-6">
           <div className="text-xs text-x5-muted">Получили помощь</div>
           <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest sm:text-[34px]">
             {pluralizeFamilies(summary.familiesHelped)}
@@ -193,7 +193,7 @@ export function ImpactDashboard({
           </div>
         </div>
 
-        <div className="px-6 py-5">
+        <div className="px-5 py-5 sm:px-6">
           <div className="text-xs text-x5-muted">Предотвращено выбросов CO₂</div>
           <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest sm:text-[34px]">
             {formatNum(summary.totalCo2SavedKg)} кг
@@ -201,12 +201,12 @@ export function ImpactDashboard({
           <div className="mt-1 text-xs text-x5-muted">За счёт отказа от утилизации</div>
         </div>
 
-        <div className="bg-x5-pistachio px-6 py-5">
-          <div className="text-xs text-x5-forest/75">Экономия на утилизации</div>
-          <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-forest sm:text-[34px]">
+        <div className="px-5 py-5 sm:px-6">
+          <div className="text-xs text-x5-muted">Экономия на утилизации</div>
+          <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-green-deep sm:text-[34px]">
             {summary.estimatedDisposalSavingsRub.toLocaleString('ru-RU')} ₽
           </div>
-          <div className="mt-1 text-xs text-x5-forest/80">
+          <div className="mt-1 text-xs text-x5-muted">
             Быстрее на {summary.totalSavedMinutes} мин, короче на {formatNum(summary.savedDistanceKm)} км
           </div>
         </div>
@@ -221,13 +221,13 @@ export function ImpactDashboard({
             </h2>
             <p className="mt-0.5 text-xs text-x5-muted">{selectedScenario.description}</p>
           </div>
-          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-x5-border bg-x5-sage p-1 sm:rounded-full">
+          <div className="flex flex-wrap gap-1 rounded-lg border border-x5-border bg-x5-sage p-1">
             {PILOT_SCENARIOS.map((sc) => (
               <button
                 key={sc.id}
                 type="button"
                 onClick={() => setScaleId(sc.id)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
                   scaleId === sc.id
                     ? 'bg-x5-forest text-white'
                     : 'text-x5-muted hover:text-x5-forest'
@@ -309,7 +309,7 @@ export function ImpactDashboard({
                         <StoreChainMark chain={r.store.chain} />
                         {r.volunteer.name}{' '}
                         <span className="font-normal text-x5-muted">
-                          — {r.store.name}, {pluralizeAddresses(r.baskets.length)}
+                          · {r.store.name}, {pluralizeAddresses(r.baskets.length)}
                         </span>
                       </span>
                       <span className="tabular-nums text-x5-green-deep">
@@ -412,7 +412,7 @@ export function ImpactDashboard({
                             className="inline-flex items-center gap-1 text-xs font-medium text-x5-green-deep transition hover:text-x5-forest"
                           >
                             Собрать в Корзине доброты
-                            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <IconArrowRight className="h-3.5 w-3.5" />
                           </button>
                         ) : (
                           <span className="text-xs text-x5-caption">
@@ -421,14 +421,14 @@ export function ImpactDashboard({
                         )}
                         {issued ? (
                           <span className="inline-flex items-center gap-1 font-medium text-x5-green-deep">
-                            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                            <IconCheck className="h-3.5 w-3.5" />
                             Выписан
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => onIssueCertificate(cert.family.id)}
-                            className="rounded-full bg-x5-green px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+                            className="rounded-lg bg-x5-green px-3 py-1.5 text-xs font-medium text-white transition hover:bg-x5-green-deep"
                           >
                             Выписать сертификат
                           </button>
@@ -456,7 +456,7 @@ export function ImpactDashboard({
               </div>
               {donatedPointsTotal > 0 && (
                 <div className="mt-4 flex items-center gap-2 border-t border-white/15 pt-3 text-xs text-x5-lime">
-                  <Heart className="h-3.5 w-3.5 fill-x5-lime text-x5-lime" strokeWidth={1.8} />
+                  <IconHeart className="h-3.5 w-3.5 fill-x5-lime text-x5-lime" />
                   <span>
                     Переведено волонтёрами в фонд: {pluralizePoints(donatedPointsTotal)} (≈{' '}
                     {donatedRub} ₽ на сертификаты)
@@ -477,7 +477,7 @@ export function ImpactDashboard({
                 <ul className="mt-3 divide-y divide-x5-border border-t border-x5-border">
                   {summary.rejectedItems.map((item) => (
                     <li key={item.id} className="py-2.5 text-xs text-x5-red">
-                      <span className="font-semibold">{item.name}</span> — {item.rejectedReason}
+                      <span className="font-semibold">{item.name}:</span> {item.rejectedReason}
                     </li>
                   ))}
                 </ul>

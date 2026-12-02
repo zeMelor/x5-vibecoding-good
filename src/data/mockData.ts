@@ -334,7 +334,7 @@ export const INITIAL_FAMILIES: FamilyProfile[] = [
     hasChildren: false,
     isElderly: true,
     restrictions: ['sugar'],
-    restrictionNotes: 'Диабет 2 типа — без сахара и сладкой выпечки',
+    restrictionNotes: 'Диабет 2 типа: без сахара и сладкой выпечки',
     daysSinceLastHelp: 14,
   },
   {

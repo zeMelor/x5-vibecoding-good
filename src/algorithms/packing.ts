@@ -279,7 +279,7 @@ export function allocateBaskets(
         ? ` Бытовые условия: ${hcList.map((h) => HOUSEHOLD_LABELS[h]?.toLowerCase() ?? h).join(', ')}.`
         : '';
 
-    const aiExplanation = `${state.family.membersCount} чел., без доставки ${state.family.daysSinceLastHelp} дн. Набор ${formatNum(state.totalWeightKg)} кг (${catList.toLowerCase()}) — примерно на ${formatNum(daysCovered)} дн.${restrictionNote}${householdNote}`;
+    const aiExplanation = `${state.family.membersCount} чел., без доставки ${state.family.daysSinceLastHelp} дн. Набор ${formatNum(state.totalWeightKg)} кг (${catList.toLowerCase()}), примерно на ${formatNum(daysCovered)} дн.${restrictionNote}${householdNote}`;
 
     baskets.push({
       id: `basket-${state.family.id}`,

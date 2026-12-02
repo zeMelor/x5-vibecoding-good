@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  FileText,
-  Heart,
-  Printer,
-  Receipt,
-  Snowflake,
-} from 'lucide-react';
+  IconBook,
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconCold,
+  IconCopy,
+  IconDownload,
+  IconFile,
+  IconHeart,
+  IconPrint,
+  IconReceipt,
+} from './X5Icons';
 import { VolunteerRoute } from '../types';
 import {
   formatNum,
@@ -57,7 +55,7 @@ function downloadHandoverAct(route: VolunteerRoute) {
     `Дата и время:    ${dateStr}`,
     `Передающая сторона: ${route.store.name} (${route.store.address})`,
     `Принимающая сторона: ${route.volunteer.name} (${route.volunteer.organization})`,
-    `Холодовая цепь / термокороб: ${route.requiresColdChain ? 'ТРЕБУЕТСЯ — ПОДТВЕРЖДЕНО' : 'Не требуется (сухой/свежий ассортимент)'}`,
+    `Холодовая цепь / термокороб: ${route.requiresColdChain ? 'ТРЕБУЕТСЯ (подтверждено)' : 'Не требуется (сухой/свежий ассортимент)'}`,
     '--------------------------------------------------------------------',
     'СОСТАВ ПЕРЕДАВАЕМОЙ ПАРТИИ:',
     ...route.baskets.flatMap((b, i) => [
@@ -262,7 +260,7 @@ export function VolunteerPanel({
 
   const handleCopyReceipt = async () => {
     const text = [
-      'X5 Клуб и фонд «Выручаем» — Чек добра',
+      'X5 Клуб и фонд «Выручаем»: Чек добра',
       `Волонтёр: ${route.volunteer.name} (${route.volunteer.organization})`,
       `Магазин: ${route.store.name}`,
       `Спасено продуктов: ${formatNum(route.totalWeightKg)} кг (${route.grechkaEquivalentPacks} пач. гречки)`,
@@ -297,9 +295,9 @@ export function VolunteerPanel({
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-full bg-x5-forest px-4 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+          className="inline-flex items-center gap-2 rounded-lg bg-x5-forest px-3.5 py-2 text-xs font-medium text-white transition hover:bg-x5-green-deep"
         >
-          <Printer className="h-3.5 w-3.5 text-x5-lime" strokeWidth={1.8} />
+          <IconPrint className="h-3.5 w-3.5 text-x5-lime" />
           Печать маршрута A4
         </button>
       </div>
@@ -358,18 +356,14 @@ export function VolunteerPanel({
                       setActiveIdx(i);
                       setShowReceipt(done);
                     }}
-                    className={`relative flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors ${
+                    className={`flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors ${
                       selected
-                        ? 'bg-[#F3FAF0]'
+                        ? 'bg-[#EEF5EC] ring-1 ring-inset ring-x5-green/30'
                         : 'bg-white hover:bg-[#FAFBF9]'
                     }`}
                   >
-                    {selected && (
-                      <span className="absolute inset-y-0 left-0 w-[3px] bg-x5-green" />
-                    )}
-
                     <div
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
                         selected
                           ? 'bg-x5-forest text-x5-lime'
                           : 'bg-[#EFF3EE] text-x5-forest'
@@ -442,8 +436,8 @@ export function VolunteerPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-semibold text-x5-forest">{route.volunteer.name}</h2>
                     {route.requiresColdChain && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-x5-mint px-2.5 py-0.5 text-xs font-medium text-x5-green-deep">
-                        <Snowflake className="h-3 w-3" strokeWidth={1.8} />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-x5-green/25 bg-[#F2F7F0] px-2 py-0.5 text-xs font-medium text-x5-green-deep">
+                        <IconCold className="h-3 w-3" />
                         С термокоробом
                       </span>
                     )}
@@ -561,9 +555,9 @@ export function VolunteerPanel({
                               <button
                                 type="button"
                                 onClick={() => downloadHandoverAct(route)}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-x5-border bg-white px-3 py-1 text-xs font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-x5-border bg-white px-3 py-1.5 text-xs font-medium text-x5-forest transition hover:border-x5-green hover:text-x5-green-deep"
                               >
-                                <FileText className="h-3.5 w-3.5 text-x5-green" strokeWidth={1.8} />
+                                <IconFile className="h-3.5 w-3.5 text-x5-green" />
                                 Скачать электронный акт
                               </button>
                             </div>
@@ -581,18 +575,18 @@ export function VolunteerPanel({
                                     onClick={() => toggleCheck(cIdx as 0 | 1 | 2)}
                                     className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                                       checked
-                                        ? 'border-x5-green/30 bg-white text-x5-forest'
+                                        ? 'border-x5-green/35 bg-white text-x5-forest'
                                         : 'border-x5-border bg-transparent text-x5-muted'
                                     }`}
                                   >
                                     <span
-                                      className={`flex h-4 w-4 items-center justify-center rounded-[5px] transition-colors ${
+                                      className={`flex h-4 w-4 items-center justify-center rounded-[4px] transition-colors ${
                                         checked
                                           ? 'bg-x5-green text-white'
                                           : 'border border-x5-caption bg-white'
                                       }`}
                                     >
-                                      {checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
+                                      {checked && <IconCheck className="h-3 w-3" />}
                                     </span>
                                     <span>{label}</span>
                                   </button>
@@ -659,10 +653,7 @@ export function VolunteerPanel({
                                 className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-x5-mint/50"
                               >
                                 <div className="flex min-w-0 items-center gap-2 text-xs">
-                                  <BookOpen
-                                    className="h-3.5 w-3.5 shrink-0 text-x5-green"
-                                    strokeWidth={1.8}
-                                  />
+                                  <IconBook className="h-3.5 w-3.5 shrink-0 text-x5-green" />
                                   <span className="truncate font-medium text-x5-forest">
                                     Ясный рецепт: {stop.basket.clearRecipe.title}
                                   </span>
@@ -673,9 +664,9 @@ export function VolunteerPanel({
                                 <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-x5-muted">
                                   {recipeOpen ? 'Свернуть' : 'Шаги'}
                                   {recipeOpen ? (
-                                    <ChevronUp className="h-3.5 w-3.5" />
+                                    <IconChevronUp className="h-3.5 w-3.5" />
                                   ) : (
-                                    <ChevronDown className="h-3.5 w-3.5" />
+                                    <IconChevronDown className="h-3.5 w-3.5" />
                                   )}
                                 </span>
                               </button>
@@ -710,20 +701,17 @@ export function VolunteerPanel({
                     onCompleteRoute(route.id);
                     setShowReceipt(true);
                   }}
-                  className="group flex w-full items-center justify-between rounded-full bg-x5-green py-1.5 pl-6 pr-1.5 text-sm font-medium text-white transition-colors hover:bg-x5-green-deep"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-x5-green px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-x5-green-deep"
                 >
                   <span>Подтвердить доставку и начислить баллы X5 Клуба</span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
-                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                  </span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setShowReceipt((v) => !v)}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-x5-forest px-5 py-3 text-sm font-medium text-white transition hover:bg-x5-green-deep"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-x5-forest px-5 py-3 text-sm font-medium text-white transition hover:bg-x5-green-deep"
                 >
-                  <Receipt className="h-4 w-4 text-x5-lime" strokeWidth={1.8} />
+                  <IconReceipt className="h-4 w-4 text-x5-lime" />
                   {showReceipt ? 'Скрыть Чек добра' : 'Открыть Чек добра'}
                 </button>
               )}
@@ -770,14 +758,14 @@ export function VolunteerPanel({
                       <button
                         type="button"
                         onClick={() => onDonatePoints(route.id)}
-                        className="flex w-full items-center justify-center gap-2 rounded-full border border-x5-green bg-x5-mint px-4 py-2.5 text-xs font-medium text-x5-forest transition hover:bg-x5-green hover:text-white"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border border-x5-green bg-white px-4 py-2.5 text-xs font-medium text-x5-forest transition hover:bg-x5-green hover:text-white"
                       >
-                        <Heart className="h-3.5 w-3.5" strokeWidth={1.8} />
+                        <IconHeart className="h-3.5 w-3.5" />
                         Перевести {pluralizePoints(route.x5ClubPointsReward)} в фонд «Выручаем»
                       </button>
                     ) : (
-                      <div className="flex items-center justify-center gap-2 rounded-full bg-x5-pistachio px-4 py-2.5 text-xs font-medium text-x5-forest">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-x5-green-deep" strokeWidth={2} />
+                      <div className="flex items-center justify-center gap-2 rounded-lg bg-[#EDF5EA] px-4 py-2.5 text-xs font-medium text-x5-forest">
+                        <IconCheck className="h-3.5 w-3.5 text-x5-green-deep" />
                         Баллы переведены в фонд без комиссии (+
                         {Math.round(route.x5ClubPointsReward / 10)} ₽ на сертификаты)
                       </div>
@@ -788,24 +776,24 @@ export function VolunteerPanel({
                     <button
                       type="button"
                       onClick={() => downloadReceiptPng(route)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-x5-forest px-4 py-2.5 text-xs font-medium text-white transition hover:bg-x5-green-deep"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-x5-forest px-4 py-2.5 text-xs font-medium text-white transition hover:bg-x5-green-deep"
                     >
-                      <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <IconDownload className="h-3.5 w-3.5" />
                       Скачать чек (PNG)
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyReceipt()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-x5-border bg-white px-4 py-2.5 text-xs font-medium text-x5-charcoal transition hover:border-x5-forest"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-x5-border bg-white px-4 py-2.5 text-xs font-medium text-x5-charcoal transition hover:border-x5-forest"
                     >
                       {copied ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-x5-green" strokeWidth={2} />
+                          <IconCheck className="h-3.5 w-3.5 text-x5-green" />
                           Скопировано
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
+                          <IconCopy className="h-3.5 w-3.5" />
                           Скопировать
                         </>
                       )}
@@ -900,7 +888,7 @@ export function VolunteerPanel({
                   ))}
                 </ul>
                 <div className="mt-1 text-[10px] text-neutral-600">
-                  <strong>Ясный рецепт (Food.ru):</strong> {stop.recipeTitle} — {stop.recipeSteps}
+                  <strong>Ясный рецепт (Food.ru):</strong> {stop.recipeTitle}. {stop.recipeSteps}
                 </div>
               </td>
               <td className="py-2.5 pr-2 text-right tabular-nums">

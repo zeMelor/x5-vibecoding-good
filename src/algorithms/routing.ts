@@ -363,8 +363,8 @@ export function runFoodsharingDispatch(
       const amount = family.membersCount >= 5 ? 2000 : family.membersCount >= 3 ? 1500 : 1000;
       const reason =
         family.restrictions.length > 0
-          ? `Строгие ограничения (${family.restrictionNotes.toLowerCase()}) — безопаснее выбрать продукты самостоятельно`
-          : 'Не хватило слота волонтёра в текущую волну — гарантируем помощь через сертификат';
+          ? `Строгие ограничения (${family.restrictionNotes.toLowerCase()}), безопаснее выбрать продукты самостоятельно`
+          : 'Не хватило слота волонтёра в текущую волну, гарантируем помощь через сертификат';
       certificateSuggestions.push({
         family,
         recommendedAmountRub: amount,
