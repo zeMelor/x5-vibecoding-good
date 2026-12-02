@@ -13,9 +13,11 @@ import {
   IconUpload,
 } from './X5Icons';
 import { FoodBatchItem, LlmConfig, Store } from '../types';
+import { getDispositionAdvice } from '../algorithms/packing';
 import { CATEGORY_LABELS, DEMO_INVOICE_PRESETS, formatNum, TAG_LABELS } from '../data/mockData';
 import { getEnvLlmConfig, parseInvoiceSmart, parseInvoiceText } from '../services/aiParser';
 import { parseStoreCsv, SAMPLE_STORE_CSV } from '../services/csvInvoiceParser';
+import { buildFreshGs1DemoText } from '../services/gs1Parser';
 import { StoreChainMark } from './X5Badges';
 
 interface StorePanelProps {
@@ -173,7 +175,7 @@ export function StorePanel({
           Приёмка остатков в магазине
         </h1>
         <p className="mt-1 text-sm text-x5-muted">
-          Вставьте текст накладной, продиктуйте позиции или загрузите CSV. Система проверит сроки и регламент X5.
+          Вставьте текст, скан «Честный ЗНАК» (GS1 DataMatrix), голос или CSV. Система проверит сроки и регламент X5.
         </p>
       </div>
 
@@ -256,7 +258,7 @@ export function StorePanel({
               ))}
             </select>
 
-            <div className="mb-2 text-xs text-x5-muted">Примеры накладных:</div>
+            <div className="mb-2 text-xs text-x5-muted">Примеры накладных и сканов ТСД:</div>
             <div className="mb-3 flex flex-wrap gap-1.5">
               {DEMO_INVOICE_PRESETS.map((preset) => (
                 <button
@@ -272,6 +274,20 @@ export function StorePanel({
                   {preset.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const darkstoreId =
+                    stores.find((s) => s.chain === 'Даркстор X5')?.id ?? selectedStoreId;
+                  const gs1Text = buildFreshGs1DemoText();
+                  setSelectedStoreId(darkstoreId);
+                  setInvoiceText(gs1Text);
+                  void handleParse(gs1Text, darkstoreId);
+                }}
+                className="rounded-lg border border-x5-forest/30 bg-[#EEF5EC] px-2.5 py-1.5 text-xs font-medium text-x5-forest transition hover:border-x5-forest"
+              >
+                Скан ТСД (Честный ЗНАК)
+              </button>
             </div>
 
             <textarea
@@ -393,42 +409,56 @@ export function StorePanel({
               )}
 
               <div className="divide-y divide-x5-border">
-                {previewItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`px-5 py-3.5 text-xs ${
-                      item.rejectedReason ? 'bg-x5-red/[0.03]' : 'bg-white'
-                    }`}
-                  >
-                    <div className="flex items-baseline justify-between gap-2 tabular-nums">
-                      <span className="font-semibold text-x5-forest">
-                        {item.name} · {item.quantity} {item.unit} (
-                        {formatNum(item.quantity * item.weightKgPerUnit)} кг)
-                      </span>
-                      <span className="shrink-0 text-x5-muted">
-                        до {formatNum(item.ttlHours)} ч
-                      </span>
-                    </div>
-                    {item.rejectedReason ? (
-                      <div className="mt-1.5 flex items-start gap-1.5 font-medium text-x5-red">
-                        <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>{item.rejectedReason}</span>
-                      </div>
-                    ) : (
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-x5-green-deep">
-                        <span className="inline-flex items-center gap-1">
-                          <IconCheck className="h-3.5 w-3.5" />
-                          Допущено, {CATEGORY_LABELS[item.category].toLowerCase()}
+                {previewItems.map((item) => {
+                  const itemStore = stores.find((s) => s.id === item.storeId);
+                  const advice = getDispositionAdvice(item, itemStore);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`px-5 py-3.5 text-xs ${
+                        item.rejectedReason ? 'bg-x5-red/[0.03]' : 'bg-white'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className="font-semibold text-x5-forest">
+                          {item.name} · {item.quantity} {item.unit} (
+                          {formatNum(item.quantity * item.weightKgPerUnit)} кг)
                         </span>
-                        {item.tags.length > 0 && (
-                          <span className="text-x5-lilac">
-                            ({item.tags.map((t) => TAG_LABELS[t].toLowerCase()).join(', ')})
-                          </span>
-                        )}
+                        <span className="shrink-0 text-x5-muted">
+                          до {formatNum(item.ttlHours)} ч
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {item.rejectedReason ? (
+                        <div className="mt-1.5 flex items-start gap-1.5 font-medium text-x5-red">
+                          <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>{item.rejectedReason}</span>
+                        </div>
+                      ) : (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-x5-green-deep">
+                          <span className="inline-flex items-center gap-1">
+                            <IconCheck className="h-3.5 w-3.5" />
+                            Допущено, {CATEGORY_LABELS[item.category].toLowerCase()}
+                          </span>
+                          <span
+                            title={advice.hint}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                              advice.action === 'markdown_or_foodsharing'
+                                ? 'border border-amber-300/70 bg-amber-50 text-amber-900'
+                                : 'bg-[#EEF5EC] text-x5-green-deep'
+                            }`}
+                          >
+                            {advice.label}
+                          </span>
+                          {item.tags.length > 0 && (
+                            <span className="text-x5-lilac">
+                              ({item.tags.map((t) => TAG_LABELS[t].toLowerCase()).join(', ')})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

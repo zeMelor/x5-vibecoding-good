@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { allocateBaskets, hasHouseholdConflict, validateFoodSafety } from '../packing';
+import {
+  allocateBaskets,
+  getDispositionAdvice,
+  hasHouseholdConflict,
+  validateFoodSafety,
+} from '../packing';
 import {
   DEFAULT_DISPATCH_WEIGHTS,
   INITIAL_BATCH_ITEMS,
@@ -91,6 +96,60 @@ describe('validateFoodSafety (Регламент X5 + холодовая цеп�
 
   it('допускает безопасные продукты с положительным TTL', () => {
     expect(validateFoodSafety(baseItem, INITIAL_STORES[0])).toBeUndefined();
+  });
+});
+
+describe('getDispositionAdvice (Развилка: уценка -30% vs фудшеринг vs блокировка)', () => {
+  const pyaterochka = INITIAL_STORES.find((s) => s.chain === 'Пятёрочка')!;
+  const darkstore = INITIAL_STORES.find((s) => s.chain === 'Даркстор X5')!;
+
+  const makeItem = (overrides: Partial<FoodBatchItem>): FoodBatchItem => ({
+    id: 'adv-1',
+    storeId: pyaterochka.id,
+    name: 'Батон нарезной',
+    category: 'bread',
+    quantity: 4,
+    unit: 'шт',
+    weightKgPerUnit: 0.4,
+    ttlHours: 6,
+    tags: ['gluten'],
+    ...overrides,
+  });
+
+  it('возвращает reject для запрещённых товаров (просрочка, детское питание, холод. цепь)', () => {
+    const res = getDispositionAdvice(makeItem({ name: 'Детское питание пюре' }), pyaterochka);
+    expect(res.action).toBe('reject');
+    expect(res.hint).toMatch(/детское питание/i);
+  });
+
+  it('отправляет в приоритетный фудшеринг позиции с косметическим дефектом коробки в дарксторе', () => {
+    const res = getDispositionAdvice(
+      makeItem({
+        storeId: darkstore.id,
+        name: 'Гречка ядрица (помята коробка · герметично)',
+        category: 'grocery',
+        ttlHours: 48,
+        tags: [],
+      }),
+      darkstore
+    );
+    expect(res.action).toBe('foodsharing');
+    expect(res.label).toMatch(/дефект вида/i);
+  });
+
+  it('отправляет в фудшеринг сейчас позиции со сроком < 24 ч', () => {
+    const res = getDispositionAdvice(makeItem({ ttlHours: 10 }), pyaterochka);
+    expect(res.action).toBe('foodsharing');
+    expect(res.label).toMatch(/фудшеринг сейчас/i);
+  });
+
+  it('подсказывает «Уценка −30% или фонд» для позиций с запасом >= 24 ч', () => {
+    const res = getDispositionAdvice(
+      makeItem({ name: 'Яблоки сезонные', category: 'produce', ttlHours: 36, tags: [] }),
+      pyaterochka
+    );
+    expect(res.action).toBe('markdown_or_foodsharing');
+    expect(res.label).toMatch(/уценка/i);
   });
 });
 

@@ -60,6 +60,52 @@ export function validateFoodSafety(item: FoodBatchItem, store?: Store): string |
   return item.rejectedReason;
 }
 
+export interface DispositionAdvice {
+  action: 'reject' | 'foodsharing' | 'markdown_or_foodsharing';
+  label: string;
+  hint: string;
+}
+
+const COSMETIC_DEFECT_PATTERN = /помята|дефект\s+вида|пятнышк|нетоварн/i;
+
+/**
+ * Операционная развилка директора «Пятёрочки» / даркстора X5:
+ * разделяет брак, приоритетный фудшеринг (скоропорт < 24 ч или дефект внешнего вида в дарксторе)
+ * и позиции с запасом >= 24 ч, которые магазин может сначала выставить в уценку -30%.
+ */
+export function getDispositionAdvice(item: FoodBatchItem, store?: Store): DispositionAdvice {
+  const reason = validateFoodSafety(item, store);
+  if (reason) {
+    return {
+      action: 'reject',
+      label: 'Заблокировано',
+      hint: reason,
+    };
+  }
+
+  if (COSMETIC_DEFECT_PATTERN.test(item.name)) {
+    return {
+      action: 'foodsharing',
+      label: 'В фудшеринг (дефект вида)',
+      hint: 'Онлайн-клиент не примет помятую коробку, но продукт герметичен и безопасен',
+    };
+  }
+
+  if (item.ttlHours < 24) {
+    return {
+      action: 'foodsharing',
+      label: 'В фудшеринг сейчас',
+      hint: 'Остаток срока меньше суток, приоритетная передача в текущую волну',
+    };
+  }
+
+  return {
+    action: 'markdown_or_foodsharing',
+    label: 'Уценка −30% или фонд',
+    hint: 'Запас от 24 ч: можно выставить в уценку на полке или сразу передать в фонд',
+  };
+}
+
 function hasRestrictionConflict(item: FoodBatchItem, family: FamilyProfile): boolean {
   return item.tags.some((t) => family.restrictions.includes(t));
 }

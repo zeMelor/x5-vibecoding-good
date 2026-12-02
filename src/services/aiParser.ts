@@ -1,5 +1,6 @@
 import { DietaryTag, FoodBatchItem, FoodCategory, LlmConfig, Store } from '../types';
 import { validateFoodSafety } from '../algorithms/packing';
+import { parseGs1ChunkToItem } from './gs1Parser';
 
 export interface ParseInvoiceResult {
   items: FoodBatchItem[];
@@ -19,7 +20,10 @@ export function detectCategoryAndTags(name: string): {
   const tags: DietaryTag[] = [];
 
   if (/орех|миндал|фундук|арахис/.test(lower)) tags.push('nuts');
-  if (/сладк|круассан|булочк|торт|пирож|печень|кориц|сахар|вафл|пряник/.test(lower)) {
+  if (
+    !/без\s+сахар/.test(lower) &&
+    /сладк|круассан|булочк|торт|пирож|печень|кориц|сахар|вафл|пряник/.test(lower)
+  ) {
     tags.push('sugar');
   }
 
@@ -50,7 +54,7 @@ export function detectCategoryAndTags(name: string): {
  * Пример входа: "6 батонов до 3ч, 4 кг помидоров до 10ч, 2 кг сырой курицы до 5ч"
  */
 export function parseInvoiceText(text: string, storeId: string, store?: Store): FoodBatchItem[] {
-  const cleaned = text.replace(/^[^:]+:\s*/, '');
+  const cleaned = text.replace(/^[^:(\n]+:\s*/, '');
   // Не режем по десятичной запятой между цифрами (например, «до 3,5ч» или «1,5 кг»)
   const chunks = cleaned
     .split(/(?:[;\n]|,(?!\d)|(?<!\d),)+/)
@@ -60,7 +64,14 @@ export function parseInvoiceText(text: string, storeId: string, store?: Store): 
   const parsed: FoodBatchItem[] = [];
 
   chunks.forEach((chunk, idx) => {
-    // Ищем TTL ("до 3.5ч", "3 часа", "до 0ч")
+    // 1. Проверяем, не является ли строка сканом GS1 DataMatrix («Честный ЗНАК»)
+    const gs1Item = parseGs1ChunkToItem(chunk, storeId, idx, store);
+    if (gs1Item) {
+      parsed.push(gs1Item);
+      return;
+    }
+
+    // 2. Иначе разбираем свободный текст накладной: ищем TTL ("до 3.5ч", "3 часа", "до 0ч")
     const ttlMatch = chunk.match(/(?:до\s*)?(\d+(?:[.,]\d+)?)\s*(?:ч|час)/i);
     const ttlHours = ttlMatch ? parseFloat(ttlMatch[1].replace(',', '.')) : 8;
 

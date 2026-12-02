@@ -72,6 +72,13 @@ describe('parseInvoiceText (локальный AI-парсер накладны�
     expect(items).toHaveLength(3);
   });
 
+  it('НЕ вешает тег sugar на продукты с пометкой «без сахара»', () => {
+    const items = parseInvoiceText('6 шт йогурт натуральный без сахара до 8ч', 'store-3');
+    expect(items[0].category).toBe('dairy');
+    expect(items[0].tags).toContain('lactose');
+    expect(items[0].tags).not.toContain('sugar');
+  });
+
   it('возвращает пустой массив для пустой или пробельной строки', () => {
     expect(parseInvoiceText('', 'store-1')).toEqual([]);
     expect(parseInvoiceText('   , ; \n ', 'store-1')).toEqual([]);
