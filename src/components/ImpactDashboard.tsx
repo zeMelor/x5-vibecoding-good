@@ -12,6 +12,7 @@ import {
 } from '../data/mockData';
 import {
   DISPOSAL_COST_PER_KG_RUB,
+  LANDFILL_DISPOSAL_PER_KG_RUB,
   PILOT_SCENARIOS,
   PilotScaleScenario,
   projectPilotScale,
@@ -112,6 +113,7 @@ export function ImpactDashboard({
   const donatedRub = Math.round(donatedPointsTotal / 10);
 
   const [scaleId, setScaleId] = useState<PilotScaleScenario['id']>('pilot');
+  const [vatExempt, setVatExempt] = useState<boolean>(false);
   const activeStoresCount = useMemo(
     () => Math.max(1, new Set(summary.routes.map((r) => r.store.id)).size),
     [summary.routes]
@@ -127,7 +129,8 @@ export function ImpactDashboard({
           totalPersonDays: summary.totalPersonDays,
           activeStoresCount,
         },
-        selectedScenario
+        selectedScenario,
+        { vatExempt }
       ),
     [
       summary.totalRescuedKg,
@@ -135,6 +138,7 @@ export function ImpactDashboard({
       summary.totalPersonDays,
       activeStoresCount,
       selectedScenario,
+      vatExempt,
     ]
   );
 
@@ -202,7 +206,7 @@ export function ImpactDashboard({
         </div>
 
         <div className="px-5 py-5 sm:px-6">
-          <div className="text-xs text-x5-muted">Экономия на утилизации</div>
+          <div className="text-xs text-x5-muted">Товарная ценность помощи</div>
           <div className="mt-1.5 tabular-nums text-3xl font-medium tracking-tight text-x5-green-deep sm:text-[34px]">
             {summary.estimatedDisposalSavingsRub.toLocaleString('ru-RU')} ₽
           </div>
@@ -212,36 +216,63 @@ export function ImpactDashboard({
         </div>
       </div>
 
-      {/* Прогноз эффекта при пилоте и масштабировании на сеть X5 */}
+      {/* Прогноз эффекта при пилоте и масштабировании на сеть X5 (с учётом НДС-парадокса) */}
       <div className="rounded-card border border-x5-border bg-white p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-x5-forest">
               Экономика пилота и масштаб сети X5
             </h2>
             <p className="mt-0.5 text-xs text-x5-muted">{selectedScenario.description}</p>
           </div>
-          <div className="flex flex-wrap gap-1 rounded-lg border border-x5-border bg-x5-sage p-1">
-            {PILOT_SCENARIOS.map((sc) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1 rounded-lg border border-x5-border bg-x5-sage p-1">
+              {PILOT_SCENARIOS.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => setScaleId(sc.id)}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                    scaleId === sc.id
+                      ? 'bg-x5-forest text-white'
+                      : 'text-x5-muted hover:text-x5-forest'
+                  }`}
+                >
+                  <span className="hidden sm:inline">{sc.label}</span>
+                  <span className="sm:hidden">{sc.shortLabel}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-1 rounded-lg border border-x5-border bg-x5-sage p-1">
               <button
-                key={sc.id}
                 type="button"
-                onClick={() => setScaleId(sc.id)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                  scaleId === sc.id
-                    ? 'bg-x5-forest text-white'
+                onClick={() => setVatExempt(false)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  !vatExempt
+                    ? 'bg-white text-x5-forest shadow-sm'
                     : 'text-x5-muted hover:text-x5-forest'
                 }`}
               >
-                <span className="hidden sm:inline">{sc.label}</span>
-                <span className="sm:hidden">{sc.shortLabel}</span>
+                Сейчас (НДС 10%)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setVatExempt(true)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  vatExempt
+                    ? 'bg-x5-green text-white'
+                    : 'text-x5-muted hover:text-x5-forest'
+                }`}
+              >
+                Без НДС (инициатива X5)
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+          <div className="rounded-lg border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
             <div className="text-xs text-x5-muted">Спасённые продукты</div>
             <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
               {formatNum(projection.rescuedTons)} т
@@ -251,25 +282,46 @@ export function ImpactDashboard({
             </div>
           </div>
 
-          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
-            <div className="text-xs text-x5-muted">Запас питания семьям</div>
-            <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
-              {projection.personDays.toLocaleString('ru-RU')}
-            </div>
-            <div className="mt-0.5 text-[11px] text-x5-muted">человеко-дней поддержки</div>
-          </div>
-
-          <div className="rounded-xl border border-x5-green/25 bg-x5-mint px-4 py-3.5">
-            <div className="text-xs text-x5-green-deep">Экономия ритейла X5</div>
+          <div className="rounded-lg border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+            <div className="text-xs text-x5-muted">Товарная помощь семьям</div>
             <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
               {formatNum(projection.disposalSavingsMlnRub)} млн ₽
             </div>
-            <div className="mt-0.5 tabular-nums text-[11px] text-x5-green-deep">
-              по {DISPOSAL_COST_PER_KG_RUB} ₽/кг за утилизацию
+            <div className="mt-0.5 tabular-nums text-[11px] text-x5-muted">
+              {projection.personDays.toLocaleString('ru-RU')} человеко-дней ({DISPOSAL_COST_PER_KG_RUB} ₽/кг)
             </div>
           </div>
 
-          <div className="rounded-xl border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
+          <div
+            className={`rounded-lg border px-4 py-3.5 ${
+              projection.vatExempt
+                ? 'border-x5-green/35 bg-[#EEF5EC]'
+                : 'border-amber-300/70 bg-amber-50/60'
+            }`}
+          >
+            <div
+              className={`text-xs ${
+                projection.vatExempt ? 'text-x5-green-deep' : 'text-amber-900'
+              }`}
+            >
+              {projection.vatExempt ? 'Чистая экономия X5 (без НДС)' : 'Налоговый баланс X5 (с НДС 10%)'}
+            </div>
+            <div
+              className={`mt-1 tabular-nums text-xl font-semibold sm:text-2xl ${
+                projection.vatExempt ? 'text-x5-forest' : 'text-amber-950'
+              }`}
+            >
+              {projection.netRetailBalanceMlnRub >= 0 ? '+' : ''}
+              {formatNum(projection.netRetailBalanceMlnRub, 2)} млн ₽
+            </div>
+            <div className="mt-0.5 tabular-nums text-[11px] text-x5-muted">
+              {projection.vatExempt
+                ? `НДС 0 ₽ · экономия утилизации ${LANDFILL_DISPOSAL_PER_KG_RUB} ₽/кг`
+                : `НДС ${formatNum(projection.vatBurdenMlnRub, 2)} млн ₽ vs утилизация ${formatNum(projection.landfillAvoidedMlnRub, 2)} млн ₽`}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-x5-border bg-[#FAFBF9] px-4 py-3.5">
             <div className="text-xs text-x5-muted">ESG-эффект (CO₂)</div>
             <div className="mt-1 tabular-nums text-xl font-semibold text-x5-forest sm:text-2xl">
               {formatNum(projection.co2SavedTons)} т
@@ -279,8 +331,10 @@ export function ImpactDashboard({
         </div>
 
         <div className="mt-3 text-[11px] tabular-nums text-x5-caption">
-          Честный расчёт от текущей волны: в среднем {formatNum(projection.avgKgPerStoreWave)} кг с
-          одной площадки за вечер × {projection.totalWaves.toLocaleString('ru-RU')} смен.
+          Расчёт от текущей волны: в среднем {formatNum(projection.avgKgPerStoreWave)} кг с одной
+          площадки за вечер × {projection.totalWaves.toLocaleString('ru-RU')} смен. По отчёту фонда
+          «Выручаем» (2025): средняя ценность помощи 136 ₽/кг; при отмене НДС на фудшеринг передача
+          становится экономически выгоднее полигонной утилизации.
         </div>
       </div>
 

@@ -114,6 +114,27 @@ describe('impact (CO2, пачки гречки, баллы X5 Клуба)', () =
     expect(network.rescuedTons).toBeGreaterThan(region.rescuedTons);
   });
 
+  it('projectPilotScale честно отражает НДС-парадокс (с НДС 10% vs без НДС по инициативе X5)', () => {
+    const base = {
+      totalRescuedKg: 60,
+      totalCo2SavedKg: 120,
+      totalPersonDays: 68,
+      activeStoresCount: 4,
+    };
+
+    const withVat = projectPilotScale(base, PILOT_SCENARIOS[0], { vatExempt: false });
+    const withoutVat = projectPilotScale(base, PILOT_SCENARIOS[0], { vatExempt: true });
+
+    expect(withVat.vatExempt).toBe(false);
+    expect(withVat.vatBurdenMlnRub).toBeGreaterThan(withVat.landfillAvoidedMlnRub);
+    expect(withVat.netRetailBalanceMlnRub).toBeLessThan(0);
+
+    expect(withoutVat.vatExempt).toBe(true);
+    expect(withoutVat.vatBurdenMlnRub).toBe(0);
+    expect(withoutVat.netRetailBalanceMlnRub).toBe(withoutVat.landfillAvoidedMlnRub);
+    expect(withoutVat.netRetailBalanceMlnRub).toBeGreaterThan(0);
+  });
+
   it('projectPilotScale безопасно обрабатывает нулевой объём и activeStoresCount = 0', () => {
     const empty = projectPilotScale(
       { totalRescuedKg: 0, totalCo2SavedKg: 0, totalPersonDays: 0, activeStoresCount: 0 },

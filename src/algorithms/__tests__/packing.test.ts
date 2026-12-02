@@ -48,6 +48,18 @@ describe('validateFoodSafety (Регламент X5 + холодовая цеп�
     expect(validateFoodSafety({ ...baseItem, name: 'Шампанское брют' })).toMatch(/алкогол/i);
   });
 
+  it('отклоняет детское питание (смеси, пюре, каши) по правилам фудшеринга X5', () => {
+    expect(validateFoodSafety({ ...baseItem, name: 'Детское питание яблоко-груша' })).toMatch(
+      /детское питание/i
+    );
+    expect(validateFoodSafety({ ...baseItem, name: 'Молочная смесь 0-6 мес' })).toMatch(
+      /детское питание/i
+    );
+    expect(validateFoodSafety({ ...baseItem, name: 'Детское пюре кабачок' })).toMatch(
+      /детское питание/i
+    );
+  });
+
   it('отклоняет повреждённую, вздутую, испорченную продукцию и просрочку по названию', () => {
     expect(validateFoodSafety({ ...baseItem, name: 'Йогурт вздутая упаковка' })).toMatch(/упаковк/i);
     expect(validateFoodSafety({ ...baseItem, name: 'Хлеб с плесенью' })).toMatch(/упаковк/i);

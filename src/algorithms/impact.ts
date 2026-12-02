@@ -11,8 +11,14 @@ const CO2_PER_KG: Record<FoodCategory, number> = {
 /** 1 условная «пачка гречки» = 0.8 кг спасённого базового рациона */
 export const GRECHKA_PACK_WEIGHT_KG = 0.8;
 
-/** Средняя стоимость утилизации 1 кг просрочки + логистики для ритейла (₽) */
+/** Средняя товарная ценность 1 кг переданной помощи в 2026 г. (ориентир отчёта «Выручаем» 2025: 136 ₽/кг) */
 export const DISPOSAL_COST_PER_KG_RUB = 145;
+
+/** Прямая стоимость вывоза и утилизации 1 кг просрочки на полигоне (ТКО + логистика, ₽) */
+export const LANDFILL_DISPOSAL_PER_KG_RUB = 12;
+
+/** Льготная ставка НДС на базовые социально значимые продукты при безвозмездной передаче (ст. 146 НК РФ) */
+export const FOOD_TRANSFER_VAT_RATE = 0.1;
 
 export function calcCo2SavedKg(category: FoodCategory, weightKg: number): number {
   return Number((weightKg * (CO2_PER_KG[category] ?? 2.2)).toFixed(2));
@@ -46,7 +52,15 @@ export interface PilotScaleProjection {
   totalWaves: number;
   rescuedTons: number;
   personDays: number;
+  /** Товарный эквивалент переданной помощи семьям (млн ₽, по 145 ₽/кг) */
   disposalSavingsMlnRub: number;
+  /** Прямая экономия на вывозе и утилизации ТКО (млн ₽, по 12 ₽/кг) */
+  landfillAvoidedMlnRub: number;
+  /** Налоговая нагрузка НДС 10% при передаче (0 при отмене НДС) */
+  vatBurdenMlnRub: number;
+  /** Чистый финансовый баланс для сети X5 (утилизация минус НДС, млн ₽) */
+  netRetailBalanceMlnRub: number;
+  vatExempt: boolean;
   co2SavedTons: number;
   grechkaPacks: number;
 }
@@ -82,7 +96,8 @@ export const PILOT_SCENARIOS: PilotScaleScenario[] = [
 ];
 
 /**
- * Линейный прозрачный расчёт эффекта пилота и масштабирования X5 на основе фактической волны.
+ * Линейный прозрачный расчёт эффекта пилота и масштабирования X5 на основе фактической волны,
+ * включая реальный налоговый режим (НДС 10% на безвозмездную передачу vs освобождение от НДС).
  */
 export function projectPilotScale(
   input: {
@@ -91,8 +106,10 @@ export function projectPilotScale(
     totalPersonDays: number;
     activeStoresCount: number;
   },
-  scenario: PilotScaleScenario
+  scenario: PilotScaleScenario,
+  options: { vatExempt?: boolean } = {}
 ): PilotScaleProjection {
+  const vatExempt = Boolean(options.vatExempt);
   const denom = Math.max(1, input.activeStoresCount);
   const avgKgPerStoreWave = Number((input.totalRescuedKg / denom).toFixed(1));
   const avgCo2PerStoreWave = input.totalCo2SavedKg / denom;
@@ -101,7 +118,10 @@ export function projectPilotScale(
   const totalWaves = scenario.storesCount * scenario.wavesPerMonth * scenario.months;
   const totalRescuedKg = (input.totalRescuedKg / denom) * totalWaves;
   const totalCo2Kg = avgCo2PerStoreWave * totalWaves;
-  const totalSavingsRub = totalRescuedKg * DISPOSAL_COST_PER_KG_RUB;
+  const foodValueRub = totalRescuedKg * DISPOSAL_COST_PER_KG_RUB;
+  const landfillAvoidedRub = totalRescuedKg * LANDFILL_DISPOSAL_PER_KG_RUB;
+  const vatBurdenRub = vatExempt ? 0 : foodValueRub * FOOD_TRANSFER_VAT_RATE;
+  const netRetailBalanceRub = landfillAvoidedRub - vatBurdenRub;
 
   return {
     scenario,
@@ -109,7 +129,11 @@ export function projectPilotScale(
     totalWaves,
     rescuedTons: Number((totalRescuedKg / 1000).toFixed(1)),
     personDays: Math.round(avgPersonDaysPerStoreWave * totalWaves),
-    disposalSavingsMlnRub: Number((totalSavingsRub / 1_000_000).toFixed(1)),
+    disposalSavingsMlnRub: Number((foodValueRub / 1_000_000).toFixed(1)),
+    landfillAvoidedMlnRub: Number((landfillAvoidedRub / 1_000_000).toFixed(2)),
+    vatBurdenMlnRub: Number((vatBurdenRub / 1_000_000).toFixed(2)),
+    netRetailBalanceMlnRub: Number((netRetailBalanceRub / 1_000_000).toFixed(2)),
+    vatExempt,
     co2SavedTons: Number((totalCo2Kg / 1000).toFixed(1)),
     grechkaPacks: Math.round(totalRescuedKg / GRECHKA_PACK_WEIGHT_KG),
   };
