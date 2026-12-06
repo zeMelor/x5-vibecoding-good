@@ -8,6 +8,12 @@
 >
 > **Прямые переходы по разделам:** [Магазин и сканер GS1](https://zemelor.github.io/x5-vibecoding-good/?tab=store) · [Маршрут волонтёра и АПП](https://zemelor.github.io/x5-vibecoding-good/?tab=volunteer) · [Корзина доброты (БЖУ)](https://zemelor.github.io/x5-vibecoding-good/?tab=calculator) · [Фонд и пилот X5](https://zemelor.github.io/x5-vibecoding-good/?tab=analytics)
 
+### Демо для жюри (40 секунд по всем контурам X5)
+
+![Демо Выручаем.AI для жюри X5 Tech](docs/demo-jury.webp)
+
+*(Если анимация WebP не проигрывается в вашем просмотрщике — универсальная GIF-версия: [docs/demo-jury.gif](docs/demo-jury.gif).)*
+
 ## О проекте
 
 **Выручаем.AI** объединяет все три контура экосистемы **X5 Tech + «X5 Клуб» + благотворительный фонд «Выручаем»** в едином веб-приложении без бэкенда и без хранения персональных данных: от приёмки остатков в магазине/дарксторе до маршрута волонтёра, «Корзины доброты» и отчётности фонда.
